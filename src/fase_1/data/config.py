@@ -82,6 +82,10 @@ CATEGORY_MAP = {
     "quilting_supplies": "artesanato",
 }
 
+CATEGORY_MAP_EN_TO_PT = CATEGORY_MAP
+
+CATEGORY_MAP_PT_TO_EN = {v: k for k, v in CATEGORY_MAP.items()}
+
 COLUMN_MAPPINGS = {
     "orders": {
         "order_id": "order_id",
