@@ -105,13 +105,22 @@ def transform_logistics_sla(data: dict[str, pd.DataFrame]) -> pd.DataFrame:
     order_items = data["order_items"].copy()
     order_reviews = data["order_reviews"].copy()
     customers = data["customers"].copy()
+    products = data["products"].copy()
 
     # Enrich orders with customer state
     orders = enrich_orders_with_state(orders, customers)
 
     # Join orders + order_items
-    df = orders.merge(order_items[["order_id", "price", "freight_value"]],
+    df = orders.merge(order_items[["order_id", "product_id", "price", "freight_value"]],
                       on="order_id", how="left")
+
+    # Add category columns to products
+    if "product_category_name" in products.columns:
+        products = add_category_columns(products)
+
+    # Join with products for category
+    df = df.merge(products[["product_id", "product_category_name_pt", "product_category_name_en"]],
+                  on="product_id", how="left")
 
     # Join with reviews
     df = df.merge(order_reviews[["order_id", "review_id", "review_score",
@@ -145,6 +154,9 @@ def transform_logistics_sla(data: dict[str, pd.DataFrame]) -> pd.DataFrame:
     # is_delayed: delivered after estimated date
     df["is_delayed"] = (df["order_delivered_customer_date"] > df["order_estimated_delivery_date"])
 
+    # Derived: month_key
+    df["month_key"] = df["order_purchase_timestamp"].dt.strftime("%Y-%m")
+
     # Normalize uf column
     if "customer_state" in df.columns:
         df["customer_state"] = df["customer_state"].astype(str).str.strip().str.upper()
@@ -174,7 +186,9 @@ def transform_behavior_payments(data: dict[str, pd.DataFrame]) -> pd.DataFrame:
     order_payments = data["order_payments"].copy()
     customers = data["customers"].copy()
 
-    # Enrich orders with customer state
+    # Enrich orders with customer state and unique_id
+    orders = orders.merge(customers[["customer_id", "customer_unique_id"]],
+                          on="customer_id", how="left")
     orders = enrich_orders_with_state(orders, customers)
 
     # Join orders + payments
@@ -252,6 +266,9 @@ def transform_customer_satisfaction(data: dict[str, pd.DataFrame]) -> pd.DataFra
     # Derived: is_negative_review / is_positive_review
     df["is_negative_review"] = df["review_score"] <= 2
     df["is_positive_review"] = df["review_score"] >= 4
+
+    # Derived: month_key
+    df["month_key"] = df["order_purchase_timestamp"].dt.strftime("%Y-%m")
 
     # Normalize uf column
     if "customer_state" in df.columns:
