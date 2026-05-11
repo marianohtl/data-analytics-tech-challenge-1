@@ -5,6 +5,10 @@ Uso:
     fase-1                          # pipeline + análise (padrão)
     fase-1 --run-pipeline           # apenas pipeline
     fase-1 --analyze-growth         # apenas análise de crescimento
+    fase-1 --analyze-logistics      # apenas análise logística
+    fase-1 --analyze-behavior       # apenas análise de comportamento
+    fase-1 --analyze-satisfaction   # apenas análise de satisfação
+    fase-1 --all-analyses           # todas as análises (growth + logistics + behavior + satisfaction)
     fase-1 --output DIR             # diretório de saída
     fase-1 --force                  # forçar re-execução do pipeline
 """
@@ -42,8 +46,36 @@ from fase_1.analysis.category_region import (
     category_state_matrix,
     region_pivot,
 )
+from fase_1.analysis.logistics_sla import (
+    lead_time_summary,
+    delay_rate_by_month,
+    delay_rate_by_state,
+    delay_review_correlation,
+    avg_lead_time_by_category,
+    sla_performance_by_state,
+)
+from fase_1.analysis.behavior_payments import (
+    payment_method_distribution,
+    rfm_segments,
+    repeat_purchase_rate,
+    customer_retention_cohort,
+    avg_installments_by_method,
+    spending_trend_by_customer_type,
+)
+from fase_1.analysis.customer_satisfaction import (
+    review_score_distribution,
+    avg_review_by_category,
+    avg_review_by_state,
+    negative_review_drivers,
+    satisfaction_trend,
+    churn_risk_by_state,
+    top_complaints_summary,
+)
 from fase_1.analysis.report import (
     generate_executive_summary,
+    generate_logistics_summary,
+    generate_behavior_summary,
+    generate_satisfaction_summary,
     get_top_performers,
     format_for_presentation,
 )
@@ -170,6 +202,146 @@ def _run_analysis(df: pd.DataFrame, output_dir: str = "data/processed") -> dict:
     return results
 
 
+def _run_logistics_analysis(processed_dir: str = "data/processed") -> dict:
+    """Executa análise logística e exporta como JSON."""
+    from fase_1.analysis.logistics_sla import load_logistics_data
+
+    analysis_output = Path(processed_dir) / "analysis_output"
+    analysis_output.mkdir(parents=True, exist_ok=True)
+
+    df = load_logistics_data(processed_dir)
+
+    summary = lead_time_summary(df)
+    delay_month = delay_rate_by_month(df)
+    delay_state = delay_rate_by_state(df)
+    delay_review = delay_review_correlation(df)
+    lead_cat = avg_lead_time_by_category(df)
+    sla_state = sla_performance_by_state(df)
+    log_summary = generate_logistics_summary(df)
+
+    def _df_to_json_safe(df):
+        records = df.to_dict(orient="records")
+        for rec in records:
+            for k, v in rec.items():
+                if isinstance(v, (pd.Timestamp,)):
+                    rec[k] = v.isoformat()
+                elif pd.isna(v):
+                    rec[k] = None
+        return records
+
+    results = {
+        "lead_time_summary": summary,
+        "delay_rate_by_month": _df_to_json_safe(delay_month),
+        "delay_rate_by_state": _df_to_json_safe(delay_state),
+        "delay_review_correlation": _df_to_json_safe(delay_review),
+        "avg_lead_time_by_category": _df_to_json_safe(lead_cat),
+        "sla_performance_by_state": _df_to_json_safe(sla_state),
+        "logistics_summary": log_summary,
+    }
+
+    for name, data in results.items():
+        filepath = analysis_output / f"{name}.json"
+        with open(filepath, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False, default=str)
+        logger.info("  exportado: %s", filepath)
+
+    return results
+
+
+def _run_behavior_analysis(processed_dir: str = "data/processed") -> dict:
+    """Executa análise de comportamento e exporta como JSON."""
+    from fase_1.analysis.behavior_payments import load_behavior_data
+
+    analysis_output = Path(processed_dir) / "analysis_output"
+    analysis_output.mkdir(parents=True, exist_ok=True)
+
+    df = load_behavior_data(processed_dir)
+
+    pay_dist = payment_method_distribution(df)
+    rfm = rfm_segments(df)
+    repeat = repeat_purchase_rate(df)
+    retention = customer_retention_cohort(df)
+    installments = avg_installments_by_method(df)
+    spending = spending_trend_by_customer_type(df)
+    beh_summary = generate_behavior_summary(df)
+
+    def _df_to_json_safe(df):
+        records = df.to_dict(orient="records")
+        for rec in records:
+            for k, v in rec.items():
+                if isinstance(v, (pd.Timestamp,)):
+                    rec[k] = v.isoformat()
+                elif pd.isna(v):
+                    rec[k] = None
+        return records
+
+    results = {
+        "payment_method_distribution": _df_to_json_safe(pay_dist),
+        "rfm_segments": _df_to_json_safe(rfm),
+        "repeat_purchase_rate": _df_to_json_safe(repeat),
+        "customer_retention_cohort": _df_to_json_safe(retention),
+        "avg_installments_by_method": _df_to_json_safe(installments),
+        "spending_trend_by_customer_type": _df_to_json_safe(spending),
+        "behavior_summary": beh_summary,
+    }
+
+    for name, data in results.items():
+        filepath = analysis_output / f"{name}.json"
+        with open(filepath, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False, default=str)
+        logger.info("  exportado: %s", filepath)
+
+    return results
+
+
+def _run_satisfaction_analysis(processed_dir: str = "data/processed") -> dict:
+    """Executa análise de satisfação e exporta como JSON."""
+    from fase_1.analysis.customer_satisfaction import load_satisfaction_data
+
+    analysis_output = Path(processed_dir) / "analysis_output"
+    analysis_output.mkdir(parents=True, exist_ok=True)
+
+    df = load_satisfaction_data(processed_dir)
+
+    score_dist = review_score_distribution(df)
+    cat_review = avg_review_by_category(df)
+    state_review = avg_review_by_state(df)
+    neg_drivers = negative_review_drivers(df)
+    sat_trend = satisfaction_trend(df)
+    churn_risk = churn_risk_by_state(df)
+    complaints = top_complaints_summary(df, n=15)
+    sat_summary = generate_satisfaction_summary(df)
+
+    def _df_to_json_safe(df):
+        records = df.to_dict(orient="records")
+        for rec in records:
+            for k, v in rec.items():
+                if isinstance(v, (pd.Timestamp,)):
+                    rec[k] = v.isoformat()
+                elif pd.isna(v):
+                    rec[k] = None
+        return records
+
+    results = {
+        "review_score_distribution": _df_to_json_safe(score_dist),
+        "avg_review_by_category": _df_to_json_safe(cat_review),
+        "avg_review_by_state": _df_to_json_safe(state_review),
+        "negative_review_drivers": _df_to_json_safe(neg_drivers),
+        "satisfaction_trend": _df_to_json_safe(sat_trend),
+        "churn_risk_by_state": _df_to_json_safe(churn_risk),
+        "top_complaints_summary": _df_to_json_safe(complaints),
+        "satisfaction_summary": sat_summary,
+    }
+
+    for name, data in results.items():
+        filepath = analysis_output / f"{name}.json"
+        with open(filepath, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False, default=str)
+        logger.info("  exportado: %s", filepath)
+
+    return results
+
+
 # ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
@@ -190,6 +362,30 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         default=False,
         help="Executar análise de crescimento e receita",
+    )
+    parser.add_argument(
+        "--analyze-logistics",
+        action="store_true",
+        default=False,
+        help="Executar análise logística e SLA",
+    )
+    parser.add_argument(
+        "--analyze-behavior",
+        action="store_true",
+        default=False,
+        help="Executar análise de comportamento e pagamentos",
+    )
+    parser.add_argument(
+        "--analyze-satisfaction",
+        action="store_true",
+        default=False,
+        help="Executar análise de satisfação do cliente",
+    )
+    parser.add_argument(
+        "--all-analyses",
+        action="store_true",
+        default=False,
+        help="Executar todas as análises (growth + logistics + behavior + satisfaction)",
     )
     parser.add_argument(
         "--output",
@@ -213,13 +409,18 @@ def main(argv: list[str] | None = None) -> int:
     processed_dir = args.output
 
     # Determine what to run
-    run_pipeline = args.run_pipeline or not args.analyze_growth
-    run_analysis = args.analyze_growth or not args.run_pipeline
+    run_pipeline = args.run_pipeline
+    run_analysis = True  # Analysis always runs by default
 
-    # Default: run both
-    if not args.run_pipeline and not args.analyze_growth:
+    # If only --run-pipeline is set (no analysis flags), skip analysis
+    if args.run_pipeline and not args.analyze_growth and not args.analyze_logistics and \
+       not args.analyze_behavior and not args.analyze_satisfaction and not args.all_analyses:
+        run_analysis = False
+
+    # Default: run pipeline and all analyses
+    if not args.run_pipeline and not args.analyze_growth and not args.analyze_logistics and \
+       not args.analyze_behavior and not args.analyze_satisfaction and not args.all_analyses:
         run_pipeline = True
-        run_analysis = True
 
     # 1. Pipeline
     transformed = None
@@ -228,18 +429,50 @@ def main(argv: list[str] | None = None) -> int:
 
     # 2. Analysis
     if run_analysis:
-        if transformed is None:
-            # Load existing parquet
-            from fase_1.analysis.growth_revenue import load_growth_data
-            df = load_growth_data(processed_dir)
-        else:
-            df = transformed["growth_revenue"]
+        # Determine which analyses to run
+        run_growth = args.analyze_growth or args.all_analyses
+        run_logistics = args.analyze_logistics or args.all_analyses
+        run_behavior = args.analyze_behavior or args.all_analyses
+        run_satisfaction = args.analyze_satisfaction or args.all_analyses
 
-        results = _run_analysis(df, processed_dir)
+        # If no specific analysis flag, run all (default behavior)
+        if not args.analyze_growth and not args.analyze_logistics and \
+           not args.analyze_behavior and not args.analyze_satisfaction and not args.all_analyses:
+            run_growth = True
+            run_logistics = True
+            run_behavior = True
+            run_satisfaction = True
+
+        all_summaries = {}
+
+        # Growth analysis
+        if run_growth:
+            if transformed is None:
+                from fase_1.analysis.growth_revenue import load_growth_data
+                df = load_growth_data(processed_dir)
+            else:
+                df = transformed["growth_revenue"]
+
+            results = _run_analysis(df, processed_dir)
+            all_summaries.update(results["executive_summary"])
+
+        # Logistics analysis
+        if run_logistics:
+            log_results = _run_logistics_analysis(processed_dir)
+            all_summaries.update(log_results["logistics_summary"])
+
+        # Behavior analysis
+        if run_behavior:
+            beh_results = _run_behavior_analysis(processed_dir)
+            all_summaries.update(beh_results["behavior_summary"])
+
+        # Satisfaction analysis
+        if run_satisfaction:
+            sat_results = _run_satisfaction_analysis(processed_dir)
+            all_summaries.update(sat_results["satisfaction_summary"])
 
         # Print executive summary to stdout
-        summary = results["executive_summary"]
-        presentation = format_for_presentation(summary)
+        presentation = format_for_presentation(all_summaries)
         print(presentation)
 
     return 0
