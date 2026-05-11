@@ -8,7 +8,8 @@ Uso:
     fase-1 --analyze-logistics      # apenas análise logística
     fase-1 --analyze-behavior       # apenas análise de comportamento
     fase-1 --analyze-satisfaction   # apenas análise de satisfação
-    fase-1 --all-analyses           # todas as análises (growth + logistics + behavior + satisfaction)
+    fase-1 --analyze-opportunities  # apenas análise de oportunidades
+    fase-1 --all-analyses           # todas as análises (growth + logistics + behavior + satisfaction + opportunities)
     fase-1 --output DIR             # diretório de saída
     fase-1 --force                  # forçar re-execução do pipeline
 """
@@ -76,6 +77,7 @@ from fase_1.analysis.report import (
     generate_logistics_summary,
     generate_behavior_summary,
     generate_satisfaction_summary,
+    generate_opportunities_summary,
     get_top_performers,
     format_for_presentation,
 )
@@ -342,6 +344,66 @@ def _run_satisfaction_analysis(processed_dir: str = "data/processed") -> dict:
     return results
 
 
+def _run_opportunities_analysis(processed_dir: str = "data/processed") -> dict:
+    """Executa análise de oportunidades e exporta como JSON."""
+    from fase_1.analysis.opportunities import (
+        load_opportunities_data,
+        freight_optimization_routes,
+        cross_sell_opportunities,
+        pricing_strategy_by_category,
+        pricing_strategy_by_state,
+        seller_prioritization,
+        seller_tiers,
+        state_opportunity_score,
+        category_performance_matrix,
+    )
+
+    analysis_output = Path(processed_dir) / "analysis_output"
+    analysis_output.mkdir(parents=True, exist_ok=True)
+
+    df = load_opportunities_data(processed_dir)
+
+    routes = freight_optimization_routes(df)
+    cross_sell = cross_sell_opportunities(df)
+    pricing_cat = pricing_strategy_by_category(df)
+    pricing_state = pricing_strategy_by_state(df)
+    sellers = seller_prioritization(df)
+    tiers = seller_tiers(df)
+    state_scores = state_opportunity_score(df)
+    matrix = category_performance_matrix(df)
+    opp_summary = generate_opportunities_summary(df)
+
+    def _df_to_json_safe(df):
+        records = df.to_dict(orient="records")
+        for rec in records:
+            for k, v in rec.items():
+                if isinstance(v, (pd.Timestamp,)):
+                    rec[k] = v.isoformat()
+                elif pd.isna(v):
+                    rec[k] = None
+        return records
+
+    results = {
+        "freight_optimization_routes": _df_to_json_safe(routes),
+        "cross_sell_opportunities": _df_to_json_safe(cross_sell),
+        "pricing_strategy_by_category": _df_to_json_safe(pricing_cat),
+        "pricing_strategy_by_state": _df_to_json_safe(pricing_state),
+        "seller_prioritization": _df_to_json_safe(sellers),
+        "seller_tiers": _df_to_json_safe(tiers),
+        "state_opportunity_score": _df_to_json_safe(state_scores),
+        "category_performance_matrix": _df_to_json_safe(matrix),
+        "opportunities_summary": opp_summary,
+    }
+
+    for name, data in results.items():
+        filepath = analysis_output / f"{name}.json"
+        with open(filepath, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False, default=str)
+        logger.info("  exportado: %s", filepath)
+
+    return results
+
+
 # ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
@@ -382,10 +444,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="Executar análise de satisfação do cliente",
     )
     parser.add_argument(
+        "--analyze-opportunities",
+        action="store_true",
+        default=False,
+        help="Executar análise de oportunidades e recomendação",
+    )
+    parser.add_argument(
         "--all-analyses",
         action="store_true",
         default=False,
-        help="Executar todas as análises (growth + logistics + behavior + satisfaction)",
+        help="Executar todas as análises (growth + logistics + behavior + satisfaction + opportunities)",
     )
     parser.add_argument(
         "--output",
@@ -414,12 +482,12 @@ def main(argv: list[str] | None = None) -> int:
 
     # If only --run-pipeline is set (no analysis flags), skip analysis
     if args.run_pipeline and not args.analyze_growth and not args.analyze_logistics and \
-       not args.analyze_behavior and not args.analyze_satisfaction and not args.all_analyses:
+       not args.analyze_behavior and not args.analyze_satisfaction and not args.analyze_opportunities and not args.all_analyses:
         run_analysis = False
 
     # Default: run pipeline and all analyses
     if not args.run_pipeline and not args.analyze_growth and not args.analyze_logistics and \
-       not args.analyze_behavior and not args.analyze_satisfaction and not args.all_analyses:
+       not args.analyze_behavior and not args.analyze_satisfaction and not args.analyze_opportunities and not args.all_analyses:
         run_pipeline = True
 
     # 1. Pipeline
@@ -434,14 +502,16 @@ def main(argv: list[str] | None = None) -> int:
         run_logistics = args.analyze_logistics or args.all_analyses
         run_behavior = args.analyze_behavior or args.all_analyses
         run_satisfaction = args.analyze_satisfaction or args.all_analyses
+        run_opportunities = args.analyze_opportunities or args.all_analyses
 
         # If no specific analysis flag, run all (default behavior)
         if not args.analyze_growth and not args.analyze_logistics and \
-           not args.analyze_behavior and not args.analyze_satisfaction and not args.all_analyses:
+           not args.analyze_behavior and not args.analyze_satisfaction and not args.analyze_opportunities and not args.all_analyses:
             run_growth = True
             run_logistics = True
             run_behavior = True
             run_satisfaction = True
+            run_opportunities = True
 
         all_summaries = {}
 
@@ -470,6 +540,11 @@ def main(argv: list[str] | None = None) -> int:
         if run_satisfaction:
             sat_results = _run_satisfaction_analysis(processed_dir)
             all_summaries.update(sat_results["satisfaction_summary"])
+
+        # Opportunities analysis
+        if run_opportunities:
+            opp_results = _run_opportunities_analysis(processed_dir)
+            all_summaries.update(opp_results["opportunities_summary"])
 
         # Print executive summary to stdout
         presentation = format_for_presentation(all_summaries)

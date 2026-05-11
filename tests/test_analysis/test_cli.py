@@ -171,6 +171,27 @@ class TestCLIAnalysis:
             "month_key": ["2024-01"],
             "is_delayed": [False],
         })
+        mock_opp_df = pd.DataFrame({
+            "order_id": ["ord-001"],
+            "customer_state": ["SP"],
+            "seller_id": ["seller-1"],
+            "seller_state": ["SP"],
+            "product_id": ["prod-001"],
+            "product_category_name_pt": ["eletronicos"],
+            "product_category_name_en": ["electronics"],
+            "order_purchase_timestamp": pd.to_datetime(["2024-01-10"]),
+            "order_status": ["delivered"],
+            "price": [100.0],
+            "freight_value": [10.0],
+            "total_revenue": [110.0],
+            "review_score": [5],
+            "is_delayed": [False],
+            "seller_avg_delivery_time": [5.0],
+            "seller_avg_review_score": [4.5],
+            "seller_order_count": [10],
+            "category_avg_revenue": [180.0],
+            "state_avg_delay_rate": [0.3],
+        })
 
         with patch("fase_1.load_all") as mock_load, \
              patch("fase_1.clean_all") as mock_clean, \
@@ -179,7 +200,8 @@ class TestCLIAnalysis:
              patch("fase_1.analysis.growth_revenue.load_growth_data") as mock_load_growth, \
              patch("fase_1.analysis.logistics_sla.load_logistics_data") as mock_load_log, \
              patch("fase_1.analysis.behavior_payments.load_behavior_data") as mock_load_beh, \
-             patch("fase_1.analysis.customer_satisfaction.load_satisfaction_data") as mock_load_sat:
+             patch("fase_1.analysis.customer_satisfaction.load_satisfaction_data") as mock_load_sat, \
+             patch("fase_1.analysis.opportunities.load_opportunities_data") as mock_load_opp:
 
             mock_load.return_value = {"orders": pd.DataFrame(), "order_items": pd.DataFrame()}
             mock_clean.return_value = {"orders": pd.DataFrame(), "order_items": pd.DataFrame()}
@@ -189,6 +211,7 @@ class TestCLIAnalysis:
             mock_load_log.return_value = mock_log_df
             mock_load_beh.return_value = mock_beh_df
             mock_load_sat.return_value = mock_sat_df
+            mock_load_opp.return_value = mock_opp_df
 
             result = main(["--output", str(tmp_path)])
             assert result == 0
@@ -197,6 +220,7 @@ class TestCLIAnalysis:
             mock_load_log.assert_called_once()
             mock_load_beh.assert_called_once()
             mock_load_sat.assert_called_once()
+            mock_load_opp.assert_called_once()
 
     def test_output_dir_created(self, mock_growth_df, tmp_path):
         """Diretório de saída é criado automaticamente."""
@@ -376,6 +400,45 @@ class TestNewCLIFlags:
             assert (analysis_output / "review_score_distribution.json").exists()
             assert (analysis_output / "satisfaction_summary.json").exists()
 
+    def test_analyze_opportunities_flag(self, mock_growth_df, tmp_path):
+        """--analyze-opportunities executa análise de oportunidades."""
+        mock_opp_df = pd.DataFrame({
+            "order_id": ["ord-001", "ord-002"],
+            "customer_state": ["SP", "RJ"],
+            "seller_id": ["seller-1", "seller-2"],
+            "seller_state": ["SP", "RJ"],
+            "product_id": ["prod-001", "prod-002"],
+            "product_category_name_pt": ["eletronicos", "moveis"],
+            "product_category_name_en": ["electronics", "furniture"],
+            "order_purchase_timestamp": pd.to_datetime(["2024-01-10", "2024-01-15"]),
+            "order_status": ["delivered"] * 2,
+            "price": [100.0, 200.0],
+            "freight_value": [10.0, 20.0],
+            "total_revenue": [110.0, 220.0],
+            "review_score": [5, 4],
+            "is_delayed": [False, False],
+            "seller_avg_delivery_time": [5.0, 8.0],
+            "seller_avg_review_score": [4.5, 3.5],
+            "seller_order_count": [10, 8],
+            "category_avg_revenue": [180.0, 200.0],
+            "state_avg_delay_rate": [0.3, 0.5],
+        })
+
+        with patch("fase_1.load_all") as mock_load, \
+             patch("fase_1.analysis.opportunities.load_opportunities_data") as mock_load_opp:
+
+            mock_load_opp.return_value = mock_opp_df
+
+            result = main(["--analyze-opportunities", "--output", str(tmp_path)])
+            assert result == 0
+            mock_load_opp.assert_called_once()
+            mock_load.assert_not_called()
+
+            # Verify opportunities JSON files were created
+            analysis_output = tmp_path / "analysis_output"
+            assert (analysis_output / "freight_optimization_routes.json").exists()
+            assert (analysis_output / "opportunities_summary.json").exists()
+
     def test_all_analyses_flag(self, mock_growth_df, tmp_path):
         """--all-analyses executa todas as análises."""
         mock_log_df = pd.DataFrame({
@@ -438,17 +501,40 @@ class TestNewCLIFlags:
             "month_key": ["2024-01"],
             "is_delayed": [False],
         })
+        mock_opp_df = pd.DataFrame({
+            "order_id": ["ord-001"],
+            "customer_state": ["SP"],
+            "seller_id": ["seller-1"],
+            "seller_state": ["SP"],
+            "product_id": ["prod-001"],
+            "product_category_name_pt": ["eletronicos"],
+            "product_category_name_en": ["electronics"],
+            "order_purchase_timestamp": pd.to_datetime(["2024-01-10"]),
+            "order_status": ["delivered"],
+            "price": [100.0],
+            "freight_value": [10.0],
+            "total_revenue": [110.0],
+            "review_score": [5],
+            "is_delayed": [False],
+            "seller_avg_delivery_time": [5.0],
+            "seller_avg_review_score": [4.5],
+            "seller_order_count": [10],
+            "category_avg_revenue": [180.0],
+            "state_avg_delay_rate": [0.3],
+        })
 
         with patch("fase_1.load_all") as mock_load, \
              patch("fase_1.analysis.growth_revenue.load_growth_data") as mock_load_growth, \
              patch("fase_1.analysis.logistics_sla.load_logistics_data") as mock_load_log, \
              patch("fase_1.analysis.behavior_payments.load_behavior_data") as mock_load_beh, \
-             patch("fase_1.analysis.customer_satisfaction.load_satisfaction_data") as mock_load_sat:
+             patch("fase_1.analysis.customer_satisfaction.load_satisfaction_data") as mock_load_sat, \
+             patch("fase_1.analysis.opportunities.load_opportunities_data") as mock_load_opp:
 
             mock_load_growth.return_value = mock_growth_df
             mock_load_log.return_value = mock_log_df
             mock_load_beh.return_value = mock_beh_df
             mock_load_sat.return_value = mock_sat_df
+            mock_load_opp.return_value = mock_opp_df
 
             result = main(["--all-analyses", "--output", str(tmp_path)])
             assert result == 0
@@ -456,6 +542,7 @@ class TestNewCLIFlags:
             mock_load_log.assert_called_once()
             mock_load_beh.assert_called_once()
             mock_load_sat.assert_called_once()
+            mock_load_opp.assert_called_once()
 
             # Verify all JSON files were created
             analysis_output = tmp_path / "analysis_output"
@@ -467,6 +554,8 @@ class TestNewCLIFlags:
             assert (analysis_output / "behavior_summary.json").exists()
             # Satisfaction
             assert (analysis_output / "satisfaction_summary.json").exists()
+            # Opportunities
+            assert (analysis_output / "opportunities_summary.json").exists()
 
     def test_json_includes_new_keys(self, mock_growth_df, tmp_path):
         """JSON exportado inclui chaves de novas análises."""
@@ -577,17 +666,40 @@ class TestNewCLIFlags:
             "month_key": ["2024-01"],
             "is_delayed": [False],
         })
+        mock_opp_df = pd.DataFrame({
+            "order_id": ["ord-001"],
+            "customer_state": ["SP"],
+            "seller_id": ["seller-1"],
+            "seller_state": ["SP"],
+            "product_id": ["prod-001"],
+            "product_category_name_pt": ["eletronicos"],
+            "product_category_name_en": ["electronics"],
+            "order_purchase_timestamp": pd.to_datetime(["2024-01-10"]),
+            "order_status": ["delivered"],
+            "price": [100.0],
+            "freight_value": [10.0],
+            "total_revenue": [110.0],
+            "review_score": [5],
+            "is_delayed": [False],
+            "seller_avg_delivery_time": [5.0],
+            "seller_avg_review_score": [4.5],
+            "seller_order_count": [10],
+            "category_avg_revenue": [180.0],
+            "state_avg_delay_rate": [0.3],
+        })
 
         with patch("fase_1.load_all") as mock_load, \
              patch("fase_1.analysis.growth_revenue.load_growth_data") as mock_load_growth, \
              patch("fase_1.analysis.logistics_sla.load_logistics_data") as mock_load_log, \
              patch("fase_1.analysis.behavior_payments.load_behavior_data") as mock_load_beh, \
-             patch("fase_1.analysis.customer_satisfaction.load_satisfaction_data") as mock_load_sat:
+             patch("fase_1.analysis.customer_satisfaction.load_satisfaction_data") as mock_load_sat, \
+             patch("fase_1.analysis.opportunities.load_opportunities_data") as mock_load_opp:
 
             mock_load_growth.return_value = mock_growth_df
             mock_load_log.return_value = mock_log_df
             mock_load_beh.return_value = mock_beh_df
             mock_load_sat.return_value = mock_sat_df
+            mock_load_opp.return_value = mock_opp_df
 
             result = main(["--all-analyses", "--output", str(tmp_path)])
             assert result == 0
