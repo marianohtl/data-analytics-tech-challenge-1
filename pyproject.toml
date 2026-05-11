@@ -9,6 +9,7 @@ dependencies = [
     "jupyter>=1.1.1",
     "matplotlib>=3.10.9",
     "pandas>=3.0.2",
+    "pyarrow>=24.0.0",
 ]
 
 [project.scripts]
