@@ -72,7 +72,7 @@ def rfm_segments(df: pd.DataFrame) -> pd.DataFrame:
     Colunas de saída:
         customer_unique_id, recency, frequency, monetary, rfm_segment
 
-    Segmentos:
+    Segmentos (com base em percentis adaptativos):
         - "Champions": R alta (top 20%), F alta (top 20%), M alta (top 20%)
         - "Loyal": R alta (top 20%), F alta (top 20%), M não-top
         - "Potential Loyalists": R alta (top 20%), F não-top, M alta (top 20%)
@@ -83,7 +83,7 @@ def rfm_segments(df: pd.DataFrame) -> pd.DataFrame:
     if df.empty:
         return pd.DataFrame(
             columns=["customer_unique_id", "recency", "frequency",
-                      "monetary", "rfm_segment"]
+                     "monetary", "rfm_segment"]
         )
 
     # Reference date: max date in dataset
@@ -103,40 +103,46 @@ def rfm_segments(df: pd.DataFrame) -> pd.DataFrame:
         .reset_index()
     )
 
-    # Assign quantile scores (1-5, where 5 = best)
-    # Use rank-based scoring to handle small datasets and ties
-    def _rank_score(series, high_is_good=True):
-        """Assign 1-5 score based on percentiles."""
-        n = len(series)
-        if n <= 1:
-            return pd.Series(3, index=series.index, dtype=int)
-        pct = series.rank(pct=True)
-        if high_is_good:
-            # Higher values get higher scores
-            score = pd.cut(pct, bins=5, labels=[1, 2, 3, 4, 5], duplicates="drop").astype(int)
-        else:
-            # Lower values get higher scores (for recency)
-            score = pd.cut(1 - pct, bins=5, labels=[1, 2, 3, 4, 5], duplicates="drop").astype(int)
-        # Fill NaN scores (from dropped duplicates) with median
-        score = score.fillna(score.median())
-        return score.astype(int)
+    n = len(rfm)
+    if n == 0:
+        return pd.DataFrame(
+            columns=["customer_unique_id", "recency", "frequency",
+                     "monetary", "rfm_segment"]
+        )
 
-    rfm["r_score"] = _rank_score(rfm["recency"], high_is_good=False)
-    rfm["f_score"] = _rank_score(rfm["frequency"], high_is_good=True)
-    rfm["m_score"] = _rank_score(rfm["monetary"], high_is_good=True)
+    # Percentile thresholds (adapt to data distribution)
+    # R high = top 20% (recency is inverted: low recency = good)
+    # F high = top 20%
+    # M high = top 20%
+    # R low = bottom 40% (high recency = bad)
+    # F low = bottom 40%
+    # M low = bottom 40%
 
-    # Segment based on scores
+    r_pct_high = rfm["recency"].quantile(0.20)  # bottom 20% of recency = good
+    r_pct_low = rfm["recency"].quantile(0.60)   # top 40% of recency = bad
+    f_pct_high = rfm["frequency"].quantile(0.80)  # top 20% of frequency
+    f_pct_low = rfm["frequency"].quantile(0.40)   # bottom 40% of frequency
+    m_pct_high = rfm["monetary"].quantile(0.80)   # top 20% of monetary
+    m_pct_low = rfm["monetary"].quantile(0.40)    # bottom 40% of monetary
+
     def assign_segment(row):
-        r, f, m = row["r_score"], row["f_score"], row["m_score"]
-        if r >= 4 and f >= 4 and m >= 4:
+        r, f, m = row["recency"], row["frequency"], row["monetary"]
+        r_high = r <= r_pct_high    # low recency = good
+        r_low = r >= r_pct_low      # high recency = bad
+        f_high = f >= f_pct_high
+        f_low = f <= f_pct_low
+        m_high = m >= m_pct_high
+        m_low = m <= m_pct_low
+
+        if r_high and f_high and m_high:
             return "Champions"
-        elif r >= 4 and f >= 4:
+        elif r_high and f_high and not m_high:
             return "Loyal"
-        elif r >= 4 and m >= 4:
+        elif r_high and not f_high and m_high:
             return "Potential Loyalists"
-        elif r <= 2 and f >= 4 and m >= 4:
+        elif r_low and f_high and m_high:
             return "At Risk"
-        elif r <= 2 and f <= 2 and m <= 2:
+        elif r_low and f_low and m_low:
             return "Lost"
         else:
             return "Other"

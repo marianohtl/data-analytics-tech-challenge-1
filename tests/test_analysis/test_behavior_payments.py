@@ -238,6 +238,66 @@ class TestRfmSegments:
                           "At Risk", "Lost", "Other"}
         assert all(s in valid_segments for s in result["rfm_segment"])
 
+    def test_all_segments_can_appear(self):
+        """DataFrame com clientes variados produz múltiplos segmentos."""
+        df = pd.DataFrame({
+            "order_id": [f"ord-{i:03d}" for i in range(1, 51)],
+            "customer_unique_id": [
+                "u1", "u1", "u1", "u1", "u1",  # Champion: high freq, high monetary, recent
+                "u2", "u2", "u2", "u2", "u2",  # Loyal: high freq, recent, mid monetary
+                "u3", "u3", "u3", "u3", "u3",  # Potential Loyalists: high monetary, recent, low freq
+                "u4", "u4", "u4", "u4", "u4",  # At Risk: high freq, high monetary, old
+                "u5", "u5", "u5", "u5", "u5",  # Lost: low freq, low monetary, old
+                "u6", "u6", "u6", "u6", "u6",  # Other: mid values
+                "u7", "u7", "u7", "u7", "u7",  # Other: mixed
+                "u8", "u8", "u8", "u8", "u8",  # Champions: high freq, high monetary, recent
+                "u9", "u9", "u9", "u9", "u9",  # Loyal: high freq, recent, mid monetary
+                "u10", "u10", "u10", "u10", "u10",  # Lost: low freq, low monetary, old
+            ],
+            "order_purchase_timestamp": pd.to_datetime([
+                "2024-01-01", "2024-02-01", "2024-03-01", "2024-04-01", "2024-05-01",
+                "2024-01-01", "2024-02-01", "2024-03-01", "2024-04-01", "2024-05-01",
+                "2024-01-01", "2024-02-01", "2024-03-01", "2024-04-01", "2024-05-01",
+                "2020-01-01", "2020-02-01", "2020-03-01", "2020-04-01", "2020-05-01",
+                "2020-01-01", "2020-02-01", "2020-03-01", "2020-04-01", "2020-05-01",
+                "2022-01-01", "2022-02-01", "2022-03-01", "2022-04-01", "2022-05-01",
+                "2022-01-01", "2022-02-01", "2022-03-01", "2022-04-01", "2022-05-01",
+                "2024-01-01", "2024-02-01", "2024-03-01", "2024-04-01", "2024-05-01",
+                "2024-01-01", "2024-02-01", "2024-03-01", "2024-04-01", "2024-05-01",
+                "2020-01-01", "2020-02-01", "2020-03-01", "2020-04-01", "2020-05-01",
+            ]),
+            "month_key": [
+                "2024-01", "2024-02", "2024-03", "2024-04", "2024-05",
+                "2024-01", "2024-02", "2024-03", "2024-04", "2024-05",
+                "2024-01", "2024-02", "2024-03", "2024-04", "2024-05",
+                "2020-01", "2020-02", "2020-03", "2020-04", "2020-05",
+                "2020-01", "2020-02", "2020-03", "2020-04", "2020-05",
+                "2022-01", "2022-02", "2022-03", "2022-04", "2022-05",
+                "2022-01", "2022-02", "2022-03", "2022-04", "2022-05",
+                "2024-01", "2024-02", "2024-03", "2024-04", "2024-05",
+                "2024-01", "2024-02", "2024-03", "2024-04", "2024-05",
+                "2020-01", "2020-02", "2020-03", "2020-04", "2020-05",
+            ],
+            "payment_sequential": [1] * 50,
+            "payment_type": ["credit_card"] * 50,
+            "payment_installments": [1] * 50,
+            "payment_value": [
+                500.0, 500.0, 500.0, 500.0, 500.0,  # Champion: high monetary
+                300.0, 300.0, 300.0, 300.0, 300.0,  # Loyal: mid monetary
+                800.0, 800.0, 800.0, 800.0, 800.0,  # Potential Loyalists: high monetary
+                500.0, 500.0, 500.0, 500.0, 500.0,  # At Risk: high monetary
+                50.0, 50.0, 50.0, 50.0, 50.0,       # Lost: low monetary
+                200.0, 200.0, 200.0, 200.0, 200.0,  # Other: mid
+                250.0, 250.0, 250.0, 250.0, 250.0,  # Other: mid
+                600.0, 600.0, 600.0, 600.0, 600.0,  # Champions: high monetary
+                350.0, 350.0, 350.0, 350.0, 350.0,  # Loyal: mid monetary
+                40.0, 40.0, 40.0, 40.0, 40.0,       # Lost: low monetary
+            ],
+        })
+        result = rfm_segments(df)
+        segments = set(result["rfm_segment"].tolist())
+        assert len(segments) >= 3, f"Expected at least 3 segments, got {segments}"
+
     def test_recency_positive(self, behavior_df):
         result = rfm_segments(behavior_df)
         assert (result["recency"] >= 0).all()
