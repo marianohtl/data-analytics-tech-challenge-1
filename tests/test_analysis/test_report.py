@@ -12,6 +12,7 @@ from fase_1.analysis.report import (
     generate_behavior_summary,
     generate_executive_summary,
     generate_logistics_summary,
+    generate_opportunities_summary,
     generate_satisfaction_summary,
     get_top_performers,
 )
@@ -233,6 +234,104 @@ def negative_growth_df():
         "seller_id": ["seller-1", "seller-1"],
         "order_delivered_carrier_date": pd.to_datetime(["2024-01-11", "2024-02-11"]),
         "order_delivered_customer_date": pd.to_datetime(["2024-01-20", "2024-02-20"]),
+    })
+
+
+@pytest.fixture
+def opportunity_df():
+    """DataFrame sintético para testes de oportunidades."""
+    return pd.DataFrame({
+        "order_id": [
+            "ord-001", "ord-002", "ord-003", "ord-004", "ord-005",
+            "ord-006", "ord-007", "ord-008", "ord-009", "ord-010",
+            "ord-011", "ord-012", "ord-013", "ord-014", "ord-015",
+        ],
+        "customer_state": [
+            "SP", "RJ", "SP", "MG", "RS",
+            "SP", "RJ", "PR", "SP", "MG",
+            "RS", "RJ", "SP", "MG", "PR",
+        ],
+        "seller_id": [
+            "seller-1", "seller-2", "seller-1", "seller-3", "seller-4",
+            "seller-1", "seller-2", "seller-1", "seller-3", "seller-3",
+            "seller-4", "seller-2", "seller-1", "seller-3", "seller-1",
+        ],
+        "seller_state": [
+            "SP", "RJ", "SP", "MG", "RS",
+            "SP", "RJ", "SP", "SP", "MG",
+            "RS", "RJ", "SP", "MG", "SP",
+        ],
+        "product_id": [
+            "prod-001", "prod-002", "prod-001", "prod-003", "prod-004",
+            "prod-005", "prod-002", "prod-001", "prod-003", "prod-006",
+            "prod-004", "prod-002", "prod-001", "prod-003", "prod-005",
+        ],
+        "product_category_name_pt": [
+            "eletronicos", "moveis", "eletronicos", "livros", "esporte_e_lazer",
+            "beleza", "moveis", "eletronicos", "livros", "livros",
+            "esporte_e_lazer", "moveis", "eletronicos", "livros", "beleza",
+        ],
+        "product_category_name_en": [
+            "electronics", "furniture", "electronics", "books", "sport_and_leisure",
+            "beauty", "furniture", "electronics", "books", "books",
+            "sport_and_leisure", "furniture", "electronics", "books", "beauty",
+        ],
+        "order_purchase_timestamp": pd.to_datetime([
+            "2024-01-10", "2024-01-15", "2024-02-10", "2024-02-20", "2024-03-05",
+            "2024-03-15", "2024-03-20", "2024-04-01", "2024-04-10", "2024-04-20",
+            "2024-01-25", "2024-02-15", "2024-03-10", "2024-04-05", "2024-01-30",
+        ]),
+        "order_status": ["delivered"] * 15,
+        "price": [
+            100.0, 200.0, 150.0, 300.0, 50.0,
+            120.0, 180.0, 250.0, 90.0, 270.0,
+            60.0, 210.0, 130.0, 280.0, 140.0,
+        ],
+        "freight_value": [
+            10.0, 20.0, 15.0, 30.0, 5.0,
+            12.0, 18.0, 25.0, 9.0, 27.0,
+            6.0, 21.0, 13.0, 28.0, 14.0,
+        ],
+        "total_revenue": [
+            110.0, 220.0, 165.0, 330.0, 55.0,
+            132.0, 198.0, 275.0, 99.0, 297.0,
+            66.0, 231.0, 143.0, 308.0, 154.0,
+        ],
+        "review_score": [
+            5, 4, 3, 2, 5,
+            4, 3, 5, 2, 4,
+            5, 3, 4, 2, 3,
+        ],
+        "is_delayed": [
+            False, False, True, True, False,
+            True, False, False, True, False,
+            False, True, False, True, False,
+        ],
+        "seller_avg_delivery_time": [
+            5.0, 8.0, 5.0, 10.0, 12.0,
+            5.0, 8.0, 5.0, 10.0, 10.0,
+            12.0, 8.0, 5.0, 10.0, 5.0,
+        ],
+        "seller_avg_review_score": [
+            4.2, 3.5, 4.2, 2.8, 4.5,
+            4.2, 3.5, 4.2, 2.8, 2.8,
+            4.5, 3.5, 4.2, 2.8, 4.2,
+        ],
+        "seller_order_count": [
+            10, 8, 10, 5, 4,
+            10, 8, 10, 5, 5,
+            4, 8, 10, 5, 10,
+        ],
+        "category_avg_revenue": [
+            180.0, 200.0, 180.0, 280.0, 70.0,
+            150.0, 200.0, 180.0, 280.0, 280.0,
+            70.0, 200.0, 180.0, 280.0, 150.0,
+        ],
+        "state_avg_delay_rate": [
+            0.3, 0.5, 0.3, 0.6, 0.1,
+            0.3, 0.5, 0.3, 0.3, 0.6,
+            0.1, 0.5, 0.3, 0.6, 0.3,
+        ],
     })
 
 
@@ -615,3 +714,140 @@ class TestFormatForPresentation:
         summary["nps_approx"] = 100.0
         result = format_for_presentation(summary)
         assert "SATISFAÇÃO DO CLIENTE" in result
+
+    def test_opportunities_section(self, opportunity_df):
+        """Seção de oportunidades aparece no formato."""
+        opp_summary = generate_opportunities_summary(opportunity_df)
+        result = format_for_presentation(opp_summary)
+        assert "OPORTUNIDADES E RECOMENDAÇÕES" in result
+
+    def test_opportunities_section_combined(self, growth_df, logistics_df, behavior_df, satisfaction_df, opportunity_df):
+        """Formato completo com 5 seções."""
+        summary = generate_executive_summary(growth_df)
+        logistics = generate_logistics_summary(logistics_df)
+        behavior = generate_behavior_summary(behavior_df)
+        satisfaction = generate_satisfaction_summary(satisfaction_df)
+        opportunities = generate_opportunities_summary(opportunity_df)
+
+        combined = {**summary, **logistics, **behavior, **satisfaction, **opportunities}
+        result = format_for_presentation(combined)
+
+        assert "RECEITA E VOLUMES" in result
+        assert "DESEMPENHO LOGÍSTICO" in result
+        assert "COMPORTAMENTO DO CLIENTE" in result
+        assert "SATISFAÇÃO DO CLIENTE" in result
+        assert "OPORTUNIDADES E RECOMENDAÇÕES" in result
+
+
+# ---------------------------------------------------------------------------
+# generate_opportunities_summary
+# ---------------------------------------------------------------------------
+
+class TestGenerateOpportunitiesSummary:
+    def test_returns_dict(self, opportunity_df):
+        result = generate_opportunities_summary(opportunity_df)
+        assert isinstance(result, dict)
+
+    def test_required_keys(self, opportunity_df):
+        result = generate_opportunities_summary(opportunity_df)
+        required_keys = {
+            "top_opportunity_routes", "top_opportunity_sellers",
+            "category_quadrant_distribution", "avg_freight_optimization_potential",
+            "high_potential_states", "pricing_recommendations",
+        }
+        assert required_keys.issubset(result.keys())
+
+    def test_top_opportunity_routes_list(self, opportunity_df):
+        result = generate_opportunities_summary(opportunity_df)
+        assert isinstance(result["top_opportunity_routes"], list)
+        assert len(result["top_opportunity_routes"]) <= 5
+
+    def test_top_opportunity_routes_has_keys(self, opportunity_df):
+        result = generate_opportunities_summary(opportunity_df)
+        if result["top_opportunity_routes"]:
+            route = result["top_opportunity_routes"][0]
+            assert "route" in route
+            assert "delay_rate_pct" in route
+            assert "total_revenue" in route
+
+    def test_top_opportunity_sellers_list(self, opportunity_df):
+        result = generate_opportunities_summary(opportunity_df)
+        assert isinstance(result["top_opportunity_sellers"], list)
+        assert len(result["top_opportunity_sellers"]) <= 5
+
+    def test_top_opportunity_sellers_has_keys(self, opportunity_df):
+        result = generate_opportunities_summary(opportunity_df)
+        if result["top_opportunity_sellers"]:
+            seller = result["top_opportunity_sellers"][0]
+            assert "seller_id" in seller
+            assert "nps_score" in seller
+            assert "total_revenue" in seller
+            assert "order_count" in seller
+
+    def test_category_quadrant_distribution_dict(self, opportunity_df):
+        result = generate_opportunities_summary(opportunity_df)
+        assert isinstance(result["category_quadrant_distribution"], dict)
+        assert len(result["category_quadrant_distribution"]) > 0
+
+    def test_quadrant_values(self, opportunity_df):
+        result = generate_opportunities_summary(opportunity_df)
+        valid_quadrants = {"Star", "Question", "Cash Cow", "Problem"}
+        for q in result["category_quadrant_distribution"]:
+            assert q in valid_quadrants
+
+    def test_avg_freight_optimization_potential_numeric(self, opportunity_df):
+        result = generate_opportunities_summary(opportunity_df)
+        assert result["avg_freight_optimization_potential"] is not None
+        assert isinstance(result["avg_freight_optimization_potential"], (int, float))
+
+    def test_high_potential_states_list(self, opportunity_df):
+        result = generate_opportunities_summary(opportunity_df)
+        assert isinstance(result["high_potential_states"], list)
+        assert len(result["high_potential_states"]) <= 3
+
+    def test_high_potential_states_has_keys(self, opportunity_df):
+        result = generate_opportunities_summary(opportunity_df)
+        if result["high_potential_states"]:
+            state = result["high_potential_states"][0]
+            assert "uf" in state
+            assert "opportunity_score" in state
+
+    def test_pricing_recommendations_dict(self, opportunity_df):
+        result = generate_opportunities_summary(opportunity_df)
+        assert isinstance(result["pricing_recommendations"], dict)
+        assert len(result["pricing_recommendations"]) > 0
+
+    def test_pricing_action_values(self, opportunity_df):
+        result = generate_opportunities_summary(opportunity_df)
+        valid_actions = {"premium", "volume", "competitive", "review"}
+        for action in result["pricing_recommendations"]:
+            assert action in valid_actions
+
+    def test_empty_dataframe(self):
+        df = pd.DataFrame({
+            "order_id": pd.Series(dtype="str"),
+            "customer_state": pd.Series(dtype="str"),
+            "seller_id": pd.Series(dtype="str"),
+            "seller_state": pd.Series(dtype="str"),
+            "product_id": pd.Series(dtype="str"),
+            "product_category_name_pt": pd.Series(dtype="str"),
+            "product_category_name_en": pd.Series(dtype="str"),
+            "order_purchase_timestamp": pd.Series(dtype="datetime64[ms]"),
+            "order_status": pd.Series(dtype="str"),
+            "price": pd.Series(dtype="float32"),
+            "freight_value": pd.Series(dtype="float32"),
+            "total_revenue": pd.Series(dtype="float32"),
+            "review_score": pd.Series(dtype="int32"),
+            "is_delayed": pd.Series(dtype="bool"),
+            "seller_avg_delivery_time": pd.Series(dtype="float32"),
+            "seller_avg_review_score": pd.Series(dtype="float32"),
+            "seller_order_count": pd.Series(dtype="int32"),
+            "category_avg_revenue": pd.Series(dtype="float32"),
+            "state_avg_delay_rate": pd.Series(dtype="float32"),
+        })
+        result = generate_opportunities_summary(df)
+        assert isinstance(result, dict)
+        assert result["top_opportunity_routes"] == []
+        assert result["top_opportunity_sellers"] == []
+        assert result["category_quadrant_distribution"] == {}
+        assert result["pricing_recommendations"] == {}

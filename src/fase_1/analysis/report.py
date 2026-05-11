@@ -256,6 +256,110 @@ def generate_satisfaction_summary(df: pd.DataFrame) -> dict[str, Any]:
     }
 
 
+def generate_opportunities_summary(df: pd.DataFrame) -> dict[str, Any]:
+    """
+    Resumo executivo de oportunidades e recomendação.
+
+    Retorna um dicionário com:
+        - top_opportunity_routes: top 5 rotas críticas de frete
+        - top_opportunity_sellers: top 5 sellers por NPS e volume
+        - category_quadrant_distribution: contagem de categorias por quadrante
+        - avg_freight_optimization_potential: % potencial de economia em frete
+        - high_potential_states: top 3 UFs por score de oportunidade
+        - pricing_recommendations: contagem de categorias por tipo de estratégia
+    """
+    from .opportunities import (
+        freight_optimization_routes,
+        seller_prioritization,
+        category_performance_matrix,
+        pricing_strategy_by_category,
+        state_opportunity_score,
+    )
+
+    routes = freight_optimization_routes(df)
+    sellers = seller_prioritization(df)
+    matrix = category_performance_matrix(df)
+    pricing = pricing_strategy_by_category(df)
+    state_scores = state_opportunity_score(df)
+
+    # Top 5 routes with highest delay_rate and revenue
+    top_routes = []
+    if not routes.empty:
+        # Combined score: delay_rate_pct * total_revenue
+        routes["combined"] = routes["delay_rate_pct"] * routes["total_revenue"]
+        top_routes_df = routes.sort_values("combined", ascending=False).head(5)
+        for _, row in top_routes_df.iterrows():
+            top_routes.append({
+                "route": row["route"],
+                "delay_rate_pct": float(row["delay_rate_pct"]),
+                "total_revenue": float(row["total_revenue"]),
+            })
+
+    # Top 5 sellers by NPS and volume
+    top_sellers_list = []
+    if not sellers.empty:
+        for _, row in sellers.head(5).iterrows():
+            top_sellers_list.append({
+                "seller_id": row["seller_id"],
+                "nps_score": float(row["nps_score"]),
+                "total_revenue": float(row["total_revenue"]),
+                "order_count": int(row["order_count"]),
+            })
+
+    # Category quadrant distribution
+    quadrant_dist = {}
+    if not matrix.empty:
+        quadrant_dist = matrix["quadrant"].value_counts().to_dict()
+
+    # Avg freight optimization potential: mean freight_pct of top 5 delay routes
+    avg_freight_opt = None
+    if not routes.empty:
+        # Compute freight_pct and delay_rate per route from raw data
+        route_stats = (
+            df.groupby(["seller_state", "customer_state"], dropna=False)
+            .agg(
+                total_freight=("freight_value", "sum"),
+                total_revenue=("total_revenue", "sum"),
+                delayed_orders=("is_delayed", lambda x: x.sum()),
+                order_count=("order_id", "nunique"),
+            )
+            .reset_index()
+        )
+        route_stats["freight_pct"] = (
+            route_stats["total_freight"] / route_stats["total_revenue"] * 100
+        )
+        route_stats["delay_rate_pct"] = (
+            route_stats["delayed_orders"] / route_stats["order_count"] * 100
+        )
+        route_stats = route_stats.drop(columns=["delayed_orders", "order_count",
+                                                "total_freight", "total_revenue"])
+        top_5_delay = route_stats.sort_values("delay_rate_pct", ascending=False).head(5)
+        avg_freight_opt = round(float(top_5_delay["freight_pct"].mean()), 2)
+
+    # Top 3 states by opportunity score
+    high_potential = []
+    if not state_scores.empty:
+        for _, row in state_scores.head(3).iterrows():
+            high_potential.append({
+                "uf": row["uf"],
+                "opportunity_score": float(row["opportunity_score"]),
+            })
+
+    # Pricing recommendations by strategy type
+    pricing_recs = {}
+    if not pricing.empty:
+        pricing_recs = pricing["recommended_action"].value_counts().to_dict()
+
+    return {
+        "top_opportunity_routes": top_routes,
+        "top_opportunity_sellers": top_sellers_list,
+        "category_quadrant_distribution": quadrant_dist,
+        "avg_freight_optimization_potential": avg_freight_opt,
+        "high_potential_states": high_potential,
+        "pricing_recommendations": pricing_recs,
+    }
+
+
 def format_for_presentation(summary: dict[str, Any]) -> str:
     """
     Formata o resumo executivo em texto legível para investidores.
@@ -391,6 +495,56 @@ def format_for_presentation(summary: dict[str, Any]) -> str:
         churn_states = summary.get("churn_risk_states", [])
         if churn_states:
             lines.append(f"  Estado com maior risco: {churn_states[0]['uf']}")
+        lines.append("")
+
+    # ---- Opportunities section ----
+    if "top_opportunity_routes" in summary:
+        lines.append("OPORTUNIDADES E RECOMENDAÇÕES")
+        lines.append("-" * 40)
+
+        # Critical routes for freight optimization
+        top_routes = summary.get("top_opportunity_routes", [])
+        if top_routes:
+            lines.append("  Rotas críticas para otimização de frete:")
+            for route in top_routes[:3]:
+                lines.append(
+                    f"    - {route['route']}: "
+                    f"atraso {route['delay_rate_pct']}%, "
+                    f"receita R$ {route['total_revenue']:,.2f}"
+                )
+
+        # Priority sellers for partnership
+        top_sellers = summary.get("top_opportunity_sellers", [])
+        if top_sellers:
+            lines.append("  Sellers prioritários para parceria:")
+            for seller in top_sellers[:3]:
+                lines.append(
+                    f"    - {seller['seller_id']}: "
+                    f"NPS {seller['nps_score']}, "
+                    f"receita R$ {seller['total_revenue']:,.2f}"
+                )
+
+        # Category distribution by quadrant
+        quadrant_dist = summary.get("category_quadrant_distribution", {})
+        if quadrant_dist:
+            lines.append("  Distribuição de categorias por desempenho:")
+            for quadrant, count in quadrant_dist.items():
+                lines.append(f"    - {quadrant}: {count} categoria(s)")
+
+        # Pricing recommendations
+        pricing_recs = summary.get("pricing_recommendations", {})
+        if pricing_recs:
+            lines.append("  Recomendações de precificação:")
+            for action, count in pricing_recs.items():
+                lines.append(f"    - {action}: {count} categoria(s)")
+
+        # High potential states
+        high_pot = summary.get("high_potential_states", [])
+        if high_pot:
+            lines.append("  Estados com maior potencial:")
+            for state in high_pot[:3]:
+                lines.append(f"    - {state['uf']}: score {state['opportunity_score']}")
+
         lines.append("")
 
     lines.append("=" * 60)
