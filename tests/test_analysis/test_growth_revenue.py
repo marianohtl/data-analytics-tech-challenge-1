@@ -11,7 +11,7 @@ import pytest
 
 from fase_1.analysis.growth_revenue import (
     average_ticket_trend,
-    load_growth_data,
+    category_profitability,
     monthly_order_evolution,
     revenue_by_category,
     revenue_by_state,
@@ -319,3 +319,34 @@ class TestAverageTicketTrend:
         result = average_ticket_trend(empty_df)
         assert result.empty
         assert set(result.columns) == {"month_key", "avg_ticket"}
+
+
+# ---------------------------------------------------------------------------
+# category_profitability
+# ---------------------------------------------------------------------------
+
+class TestCategoryProfitability:
+    def test_returns_correct_columns(self, growth_df):
+        result = category_profitability(growth_df)
+        expected_cols = {"category", "total_revenue", "total_freight", "margin_proxy_pct",
+                         "order_count", "avg_price", "avg_freight_pct"}
+        assert set(result.columns) == expected_cols
+
+    def test_margin_is_between_0_and_100(self, growth_df):
+        result = category_profitability(growth_df)
+        assert all(0 <= m <= 100 for m in result["margin_proxy_pct"])
+
+    def test_sorted_by_margin_desc(self, growth_df):
+        result = category_profitability(growth_df)
+        margins = result["margin_proxy_pct"].tolist()
+        assert margins == sorted(margins, reverse=True)
+
+    def test_freight_pct_positive(self, growth_df):
+        result = category_profitability(growth_df)
+        assert all(f >= 0 for f in result["avg_freight_pct"])
+
+    def test_empty_dataframe(self, empty_df):
+        result = category_profitability(empty_df)
+        assert result.empty
+        assert set(result.columns) == {"category", "total_revenue", "total_freight", "margin_proxy_pct",
+                                       "order_count", "avg_price", "avg_freight_pct"}

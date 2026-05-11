@@ -145,53 +145,77 @@ def top_products(df: pd.DataFrame, n: int = 10) -> pd.DataFrame:
 
 def top_sellers(df: pd.DataFrame, n: int = 10) -> pd.DataFrame:
     """
-    Retorna os N sellers com maior receita total.
+    Top sellers por receita.
 
     Colunas de saída:
-        seller_id, seller_state, revenue, order_count, avg_delivery_time
+        seller_id, seller_state, total_revenue, order_count, avg_delivery_time
     """
     if df.empty:
         return pd.DataFrame(
-            columns=["seller_id", "seller_state", "revenue", "order_count", "avg_delivery_time"]
+            columns=["seller_id", "seller_state", "total_revenue", "order_count",
+                     "avg_delivery_time"]
         )
 
     result = (
-        df.groupby("seller_id", dropna=False)
+        df.groupby(["seller_id", "seller_state"], dropna=False)
         .agg(
-            seller_state=("seller_state", "first"),
-            revenue=("total_revenue", "sum"),
+            total_revenue=("total_revenue", "sum"),
             order_count=("order_id", "nunique"),
+            avg_delivery_time=("total_lead_time_days", "mean"),
         )
         .reset_index()
-        .sort_values("revenue", ascending=False)
-        .head(n)
-        .reset_index(drop=True)
     )
 
-    # Compute average delivery time from carrier to customer delivery
-    delivery_times = (
-        df.dropna(subset=["order_delivered_carrier_date", "order_delivered_customer_date"])
-        .copy()
-    )
-    if not delivery_times.empty:
-        delivery_times["delivery_days"] = (
-            delivery_times["order_delivered_customer_date"]
-            - delivery_times["order_delivered_carrier_date"]
-        ).dt.total_seconds() / 86400
-        seller_delivery = (
-            delivery_times.groupby("seller_id")["delivery_days"]
-            .mean()
-            .reset_index()
-            .rename(columns={"delivery_days": "avg_delivery_time"})
+    result["total_revenue"] = result["total_revenue"].round(2)
+    result["avg_delivery_time"] = result["avg_delivery_time"].round(2)
+    result = result.sort_values("total_revenue", ascending=False).head(n).reset_index(drop=True)
+    return result
+
+
+def category_profitability(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Margem estimada por categoria de produto.
+
+    Usa freight_value como proxy de custo de fulfillment.
+    Margem estimada = (preço - frete) / preço × 100
+
+    Colunas de saída:
+        category, total_revenue, total_freight, margin_proxy_pct,
+        order_count, avg_price, avg_freight_pct
+    """
+    if df.empty:
+        return pd.DataFrame(
+            columns=["category", "total_revenue", "total_freight", "margin_proxy_pct",
+                     "order_count", "avg_price", "avg_freight_pct"]
         )
-        result = result.merge(seller_delivery, on="seller_id", how="left")
-    else:
-        result["avg_delivery_time"] = None
 
-    result["revenue"] = result["revenue"].round(2)
-    if "avg_delivery_time" in result.columns:
-        result["avg_delivery_time"] = result["avg_delivery_time"].round(2)
+    result = (
+        df.groupby("product_category_name_pt", dropna=False)
+        .agg(
+            total_revenue=("total_revenue", "sum"),
+            total_freight=("freight_value", "sum"),
+            order_count=("order_id", "nunique"),
+            avg_price=("price", "mean"),
+        )
+        .reset_index()
+        .rename(columns={"product_category_name_pt": "category"})
+    )
 
+    # Estimated margin proxy: (price - freight) / price × 100
+    result["margin_proxy_pct"] = (
+        (result["avg_price"] - result["total_freight"] / result["order_count"])
+        / result["avg_price"] * 100
+    ).round(2)
+
+    result["avg_freight_pct"] = (
+        result["total_freight"] / result["total_revenue"] * 100
+    ).round(2)
+
+    result["total_revenue"] = result["total_revenue"].round(2)
+    result["total_freight"] = result["total_freight"].round(2)
+    result["avg_price"] = result["avg_price"].round(2)
+
+    result = result.sort_values("margin_proxy_pct", ascending=False).reset_index(drop=True)
     return result
 
 
