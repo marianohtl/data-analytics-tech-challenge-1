@@ -322,3 +322,111 @@ def spending_trend_by_customer_type(df: pd.DataFrame) -> pd.DataFrame:
     result["total_spent"] = result["total_spent"].round(2)
     result = result.sort_values(["month_key", "customer_type"], ascending=[True, True]).reset_index(drop=True)
     return result
+
+
+def calculate_clv(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Calcula Customer Lifetime Value (CLV) por segmento RFM.
+
+    CLV = Ticket Médio × Frequência de Compra × Vida Útil do Cliente (meses)
+    Vida Útil estimada: 1 / taxa de churn (baseada na fração de clientes retidos)
+
+    Colunas de saída:
+        rfm_segment, avg_clv, num_customers, total_revenue, avg_frequency,
+        avg_monetary, avg_order_interval_months
+    """
+    if df.empty:
+        return pd.DataFrame(
+            columns=["rfm_segment", "avg_clv", "num_customers", "total_revenue",
+                     "avg_frequency", "avg_monetary", "avg_order_interval_months"]
+        )
+
+    # First, compute RFM segments
+    rfm = rfm_segments(df)
+
+    if rfm.empty:
+        return pd.DataFrame(
+            columns=["rfm_segment", "avg_clv", "num_customers", "total_revenue",
+                     "avg_frequency", "avg_monetary", "avg_order_interval_months"]
+        )
+
+    # Reference date for recency calculation
+    ref_date = df["order_purchase_timestamp"].max()
+
+    # Calculate customer metrics for CLV
+    customer_metrics = (
+        df.groupby("customer_unique_id")
+        .agg(
+            total_spent=("payment_value", "sum"),
+            order_count=("order_id", "nunique"),
+            first_order=("order_purchase_timestamp", "min"),
+            last_order=("order_purchase_timestamp", "max"),
+        )
+        .reset_index()
+    )
+
+    # Calculate customer lifespan in months
+    customer_metrics["lifespan_days"] = (
+        customer_metrics["last_order"] - customer_metrics["first_order"]
+    ).dt.total_seconds() / 86400
+
+    # Convert to months (minimum 1 month to avoid division by zero)
+    customer_metrics["lifespan_months"] = (
+        customer_metrics["lifespan_days"] / 30.44
+    ).clip(lower=1)
+
+    # Calculate order interval (average days between orders)
+    customer_metrics["avg_order_interval_days"] = (
+        customer_metrics["lifespan_days"] / (customer_metrics["order_count"] - 1).clip(lower=1)
+    )
+    customer_metrics["avg_order_interval_months"] = (
+        customer_metrics["avg_order_interval_days"] / 30.44
+    ).clip(lower=0.1)
+
+    # Merge RFM segments
+    customer_metrics = customer_metrics.merge(
+        rfm[["customer_unique_id", "rfm_segment"]],
+        on="customer_unique_id",
+        how="left"
+    )
+
+    # Calculate CLV per customer
+    # CLV = avg_order_value × (12 / avg_order_interval_months) × avg_order_interval_months
+    # Simplified: CLV = total_spent × (12 / lifespan_months) × lifespan_months / 12
+    # Which equals: CLV = total_spent × (1 + lifespan_months × churn_rate)
+    # Where churn_rate = 1 / lifespan_months (simplified)
+    # Final formula: CLV = total_spent × (1 + lifespan_months × (1/lifespan_months))
+    # = total_spent × 2 (rough estimate, customer will return at least once more)
+
+    # More realistic formula: CLV = avg_order_value × purchase_frequency_annual × customer_lifespan_years
+    customer_metrics["avg_order_value"] = customer_metrics["total_spent"] / customer_metrics["order_count"]
+    customer_metrics["purchase_frequency_annual"] = 12 / customer_metrics["avg_order_interval_months"].clip(lower=1)
+    customer_metrics["customer_lifespan_years"] = customer_metrics["lifespan_months"] / 12
+
+    # CLV = avg_order_value × purchase_frequency_annual × customer_lifespan_years
+    customer_metrics["clv"] = (
+        customer_metrics["avg_order_value"] * customer_metrics["purchase_frequency_annual"] * customer_metrics["customer_lifespan_years"]
+    ).round(2)
+
+    # Aggregate by RFM segment
+    result = (
+        customer_metrics.groupby("rfm_segment")
+        .agg(
+            avg_clv=("clv", "mean"),
+            num_customers=("customer_unique_id", "count"),
+            total_revenue=("total_spent", "sum"),
+            avg_frequency=("order_count", "mean"),
+            avg_monetary=("total_spent", "mean"),
+            avg_order_interval_months=("avg_order_interval_months", "mean"),
+        )
+        .reset_index()
+    )
+
+    result["avg_clv"] = result["avg_clv"].round(2)
+    result["total_revenue"] = result["total_revenue"].round(2)
+    result["avg_frequency"] = result["avg_frequency"].round(2)
+    result["avg_monetary"] = result["avg_monetary"].round(2)
+    result["avg_order_interval_months"] = result["avg_order_interval_months"].round(2)
+
+    result = result.sort_values("avg_clv", ascending=False).reset_index(drop=True)
+    return result

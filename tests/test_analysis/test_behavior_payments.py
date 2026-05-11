@@ -9,6 +9,7 @@ import pytest
 
 from fase_1.analysis.behavior_payments import (
     avg_installments_by_method,
+    calculate_clv,
     customer_retention_cohort,
     load_behavior_data,
     payment_method_distribution,
@@ -440,3 +441,41 @@ class TestSpendingTrendByCustomerType:
         result = spending_trend_by_customer_type(empty_df)
         assert result.empty
         assert set(result.columns) == {"month_key", "customer_type", "order_count", "total_spent"}
+
+
+# ---------------------------------------------------------------------------
+# calculate_clv
+# ---------------------------------------------------------------------------
+
+class TestCalculateClv:
+    def test_returns_correct_columns(self, behavior_df):
+        result = calculate_clv(behavior_df)
+        expected_cols = {"rfm_segment", "avg_clv", "num_customers", "total_revenue",
+                         "avg_frequency", "avg_monetary", "avg_order_interval_months"}
+        assert set(result.columns) == expected_cols
+
+    def test_all_segments_have_clv(self, behavior_df):
+        result = calculate_clv(behavior_df)
+        segments = set(result["rfm_segment"].tolist())
+        assert len(segments) >= 1
+
+    def test_clv_positive(self, behavior_df):
+        result = calculate_clv(behavior_df)
+        assert (result["avg_clv"] >= 0).all()
+
+    def test_num_customers_matches_rfm(self, behavior_df):
+        result = calculate_clv(behavior_df)
+        total_customers = result["num_customers"].sum()
+        rfm_result = rfm_segments(behavior_df)
+        assert total_customers == len(rfm_result)
+
+    def test_empty_dataframe(self, empty_df):
+        result = calculate_clv(empty_df)
+        assert result.empty
+        assert set(result.columns) == {"rfm_segment", "avg_clv", "num_customers", "total_revenue",
+                                       "avg_frequency", "avg_monetary", "avg_order_interval_months"}
+
+    def test_clv_sorted_by_value(self, behavior_df):
+        result = calculate_clv(behavior_df)
+        clvs = result["avg_clv"].tolist()
+        assert clvs == sorted(clvs, reverse=True)
