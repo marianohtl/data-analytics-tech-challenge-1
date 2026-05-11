@@ -307,10 +307,12 @@ def test_clean_customers_state_uppercased():
     assert (result["customer_state"] == result["customer_state"].str.upper()).all()
 
 
-def test_clean_customers_deduplicated():
+def test_clean_customers_no_deduplication():
+    """customers não são deduplicados — mantém todas as linhas (uma por pedido)."""
     df = _make_customers()
     result = clean.clean_customers(df)
-    assert result["customer_unique_id"].is_unique
+    # customer_unique_id can appear multiple times (one customer, multiple orders)
+    assert len(result) == len(df)
 
 
 def test_clean_customers_zip_code_numeric():
@@ -319,19 +321,13 @@ def test_clean_customers_zip_code_numeric():
     assert pd.api.types.is_numeric_dtype(result["customer_zip_code_prefix"])
 
 
-def test_clean_customers_first_kept_on_dedup():
+def test_clean_customers_preserves_multiple_orders_per_customer():
+    """Múltiplos pedidos do mesmo customer_unique_id são preservados."""
     df = _make_customers()
     result = clean.clean_customers(df)
-    # uniq_001 appears twice; first row (cust_001) should be kept
+    # uniq_001 appears twice in input; should still appear twice in output
     uniq_row = result[result["customer_unique_id"] == "uniq_001"]
-    assert len(uniq_row) == 1
-    assert uniq_row.iloc[0]["customer_id"] == "cust_001"
-
-
-def test_clean_customers_row_count_reduced():
-    df = _make_customers()
-    result = clean.clean_customers(df)
-    assert len(result) < len(df)
+    assert len(uniq_row) == 2
 
 
 # ---- clean_sellers ----
