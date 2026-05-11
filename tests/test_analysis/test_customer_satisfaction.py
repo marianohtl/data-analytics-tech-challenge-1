@@ -424,3 +424,27 @@ class TestTopComplaintsSummary:
         result = top_complaints_summary(empty_df)
         assert result.empty
         assert set(result.columns) == {"review_comment_title", "count", "avg_score"}
+
+    def test_only_negative_reviews(self):
+        """Apenas reviews com score <= 2 são incluídas."""
+        df = pd.DataFrame({
+            "order_id": ["ord-001", "ord-002", "ord-003", "ord-004", "ord-005"],
+            "review_score": [1, 2, 3, 4, 5],
+            "review_comment_title": ["Ruim", "Péssimo", "Bom", "Excelente", "Ótimo"],
+        })
+        result = top_complaints_summary(df)
+        assert len(result) == 2
+        assert set(result["review_comment_title"].tolist()) == {"Ruim", "Péssimo"}
+        assert all(result["avg_score"] <= 2.0)
+
+    def test_positive_reviews_excluded(self):
+        """Reviews positivas (score >= 3) não aparecem nos resultados."""
+        df = pd.DataFrame({
+            "order_id": [f"ord-{i:03d}" for i in range(1, 12)],
+            "review_score": [5, 5, 4, 4, 3, 3, 2, 2, 2, 1, 1],
+            "review_comment_title": ["Bom"] * 6 + ["Ruim"] * 5,
+        })
+        result = top_complaints_summary(df)
+        assert len(result) == 1
+        assert result.iloc[0]["review_comment_title"] == "Ruim"
+        assert result.iloc[0]["count"] == 5

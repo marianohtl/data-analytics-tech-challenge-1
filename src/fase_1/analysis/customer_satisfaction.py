@@ -243,7 +243,10 @@ def churn_risk_by_state(df: pd.DataFrame) -> pd.DataFrame:
 
 def top_complaints_summary(df: pd.DataFrame, n: int = 15) -> pd.DataFrame:
     """
-    Resumo dos principais motivos de reclamação.
+    Resumo dos principais títulos de avaliações negativas (score <= 2).
+
+    Filtra apenas detratores (score 1-2) e usa review_comment_title
+    para mostrar os títulos mais comuns em avaliações negativas.
 
     Colunas de saída:
         review_comment_title, count, avg_score
@@ -251,14 +254,28 @@ def top_complaints_summary(df: pd.DataFrame, n: int = 15) -> pd.DataFrame:
     if df.empty:
         return pd.DataFrame(columns=["review_comment_title", "count", "avg_score"])
 
+    # Filter to negative reviews only (detractors: score 1-2)
+    negative = df[df["review_score"] <= 2].copy()
+
+    if negative.empty:
+        return pd.DataFrame(columns=["review_comment_title", "count", "avg_score"])
+
+    # Use review_comment_title if available, otherwise use a placeholder
+    negative = negative.copy()
+    negative["display_title"] = negative["review_comment_title"].fillna("").str.strip()
+    negative = negative[negative["display_title"] != ""]
+
+    if negative.empty:
+        return pd.DataFrame(columns=["review_comment_title", "count", "avg_score"])
+
     result = (
-        df[df["review_comment_title"].notna() & (df["review_comment_title"] != "")]
-        .groupby("review_comment_title", dropna=False)
+        negative.groupby("display_title", dropna=False)
         .agg(
             count=("order_id", "nunique"),
             avg_score=("review_score", "mean"),
         )
         .reset_index()
+        .rename(columns={"display_title": "review_comment_title"})
     )
 
     result["avg_score"] = result["avg_score"].round(2)
