@@ -246,6 +246,12 @@ def generate_satisfaction_summary(df: pd.DataFrame) -> dict[str, Any]:
                 "churn_risk_score": float(row["churn_risk_score"]),
             })
 
+    # Score distribution as dict {score: pct_of_total}
+    score_distribution = {}
+    if not score_dist.empty:
+        for _, row in score_dist.iterrows():
+            score_distribution[int(row["score"])] = float(row["pct_of_total"])
+
     return {
         "avg_review_score": avg_score,
         "nps_approx": nps_approx,
@@ -253,6 +259,7 @@ def generate_satisfaction_summary(df: pd.DataFrame) -> dict[str, Any]:
         "worst_category_satisfaction": worst_cat,
         "negative_review_rate": negative_rate,
         "churn_risk_states": churn_states,
+        "score_distribution": score_distribution,
     }
 
 
@@ -551,5 +558,144 @@ def format_for_presentation(summary: dict[str, Any]) -> str:
     lines.append("  Relatório gerado automaticamente. Para detalhes, consulte")
     lines.append("  a análise completa por categoria e região.")
     lines.append("=" * 60)
+
+    return "\n".join(lines)
+
+
+def generate_kpi_dashboard(summary: dict[str, Any], log_summary: dict[str, Any],
+                           sat_summary: dict[str, Any], beh_summary: dict[str, Any],
+                           opp_summary: dict[str, Any]) -> str:
+    """
+    Gera um dashboard de KPIs em formato texto com indicadores de status.
+
+    Status indicators:
+        🟢 = Bom / Saudável
+        🟡 = Atenção / Melhorável
+        🟠 = Risco moderado
+        🔴 = Crítico / Ação urgente
+
+    Colunas: Indicador | Valor | Benchmark | Status
+    """
+    lines = []
+    lines.append("=" * 80)
+    lines.append("                    DASHBOARD EXECUTIVO — KPIs PRINCIPAIS")
+    lines.append("=" * 60)
+    lines.append("")
+
+    # Helper function to determine status
+    def _status(value: float, low_good: bool, thresholds: list[tuple[float, str]]) -> str:
+        """Determine status emoji based on value and thresholds."""
+        for threshold, status in thresholds:
+            if (low_good and value <= threshold) or (not low_good and value >= threshold):
+                return status
+        return thresholds[-1][1] if low_good else thresholds[0][1]
+
+    # KPI 1: Receita Total
+    total_rev = summary.get("total_revenue", 0)
+    rev_formatted = f"R$ {total_rev / 1e6:.2f}M"
+    rev_status = "🟢"  # Revenue is always good if positive
+    lines.append(f"{'Receita Total':<35} {rev_formatted:>12} | {'Meta: >R$10M':>15} | {rev_status}")
+
+    # KPI 2: Ticket Médio
+    avg_ticket = summary.get("avg_ticket_overall", 0)
+    ticket_formatted = f"R$ {avg_ticket:.2f}"
+    ticket_status = "🟢" if avg_ticket > 100 else "🟡"
+    lines.append(f"{'Ticket Médio':<35} {ticket_formatted:>12} | {'Meta: >R$100':>15} | {ticket_status}")
+
+    # KPI 3: NPS
+    nps = sat_summary.get("nps_approx", 0)
+    nps_formatted = f"{nps:.0f}"
+    if nps >= 50:
+        nps_status = "🟢"
+    elif nps >= 30:
+        nps_status = "🟡"
+    else:
+        nps_status = "🟠"
+    lines.append(f"{'NPS (Net Promoter Score)':<35} {nps_formatted:>12} | {'Escala: -100 a +100':>15} | {nps_status}")
+
+    # KPI 4: Lead Time Médio
+    lead_time = log_summary.get("avg_total_lead_time_days", 0)
+    lead_formatted = f"{lead_time:.1f} dias"
+    if lead_time <= 10:
+        lead_status = "🟢"
+    elif lead_time <= 15:
+        lead_status = "🟡"
+    else:
+        lead_status = "🟠"
+    lines.append(f"{'Lead Time Médio':<35} {lead_formatted:>12} | {'Meta: <=10 dias':>15} | {lead_status}")
+
+    # KPI 5: Taxa de Atraso
+    delay_rate = log_summary.get("delay_rate_pct", 0)
+    delay_formatted = f"{delay_rate:.1f}%"
+    if delay_rate <= 5:
+        delay_status = "🟢"
+    elif delay_rate <= 10:
+        delay_status = "🟠"
+    else:
+        delay_status = "🔴"
+    lines.append(f"{'Taxa de Atraso':<35} {delay_formatted:>12} | {'Meta: <=5%':>15} | {delay_status}")
+
+    # KPI 6: % Avaliações 5 estrelas
+    score_dist_data = sat_summary.get("score_distribution", {})
+    five_star_pct = score_dist_data.get("5", 0) if isinstance(score_dist_data, dict) else 0
+    five_star_formatted = f"{five_star_pct:.1f}%"
+    if five_star_pct >= 60:
+        five_star_status = "🟢"
+    elif five_star_pct >= 50:
+        five_star_status = "🟡"
+    else:
+        five_star_status = "🟠"
+    lines.append(f"{'Avaliações 5 estrelas':<35} {five_star_formatted:>12} | {'Meta: >60%':>15} | {five_star_status}")
+
+    # KPI 7: % Avaliações 1-2 estrelas
+    neg_rate = sat_summary.get("negative_review_rate", 0)
+    neg_formatted = f"{neg_rate:.1f}%"
+    if neg_rate <= 10:
+        neg_status = "🟢"
+    elif neg_rate <= 15:
+        neg_status = "🟡"
+    else:
+        neg_status = "🟠"
+    lines.append(f"{'Avaliações 1-2 estrelas (risco)':<35} {neg_formatted:>12} | {'Meta: <10%':>15} | {neg_status}")
+
+    # KPI 8: % Cartão de Crédito
+    payment_methods = beh_summary.get("payment_methods", [])
+    cc_pct = 0
+    for pm in payment_methods:
+        if pm.get("payment_type") == "credit_card":
+            cc_pct = pm.get("pct_of_total", 0)
+    cc_formatted = f"{cc_pct:.1f}%"
+    cc_status = "🟢" if cc_pct > 50 else "🟡"
+    lines.append(f"{'Cartão de Crédito':<35} {cc_formatted:>12} | {'Alta penetração':>15} | {cc_status}")
+
+    # KPI 9: % Vendedores Platinum/Gold
+    seller_tiers = opp_summary.get("seller_tier_distribution", {})
+    platinum_pct = seller_tiers.get("Platinum", 0)
+    gold_pct = seller_tiers.get("Gold", 0)
+    top_tier_pct = platinum_pct + gold_pct
+    top_tier_formatted = f"{top_tier_pct:.0f}%"
+    top_tier_status = "🟢" if top_tier_pct > 80 else "🟡"
+    lines.append(f"{'Vendedores Platinum/Gold':<35} {top_tier_formatted:>12} | {'Forte base':>15} | {top_tier_status}")
+
+    # KPI 10: Top 3 estados com atraso
+    delay_by_state = opp_summary.get("delay_by_state", [])
+    if delay_by_state:
+        top_states = ", ".join([f"{s['uf']} ({s['delay_rate_pct']}%)" for s in delay_by_state[:3]])
+    else:
+        top_states = "N/A"
+    lines.append(f"{'Top 3 estados com atraso':<35} {top_states:>12} | {'Monitorar':>15} | 🔴")
+
+    # KPI 11: Rotas mais críticas
+    top_routes = opp_summary.get("top_opportunity_routes", [])
+    if top_routes:
+        critical_routes = ", ".join([f"{r['route']}" for r in top_routes[:3]])
+    else:
+        critical_routes = "N/A"
+    lines.append(f"{'Rotas mais críticas':<35} {critical_routes:>12} | {'Urgente':>15} | 🔴")
+
+    lines.append("")
+    lines.append("=" * 80)
+    lines.append("Legenda: 🟢=Bom | 🟡=Atenção | 🟠=Risco moderado | 🔴=Crítico")
+    lines.append("=" * 80)
 
     return "\n".join(lines)

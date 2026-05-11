@@ -11,6 +11,7 @@ from fase_1.analysis.report import (
     format_for_presentation,
     generate_behavior_summary,
     generate_executive_summary,
+    generate_kpi_dashboard,
     generate_logistics_summary,
     generate_opportunities_summary,
     generate_satisfaction_summary,
@@ -851,3 +852,75 @@ class TestGenerateOpportunitiesSummary:
         assert result["top_opportunity_sellers"] == []
         assert result["category_quadrant_distribution"] == {}
         assert result["pricing_recommendations"] == {}
+
+
+# ---------------------------------------------------------------------------
+# generate_kpi_dashboard
+# ---------------------------------------------------------------------------
+
+class TestGenerateKpiDashboard:
+    def test_returns_non_empty_string(self):
+        summary = {"total_revenue": 16570000, "avg_ticket_overall": 140.87, "total_orders": 99441}
+        log_summary = {"avg_total_lead_time_days": 12.5, "delay_rate_pct": 7.7}
+        sat_summary = {"nps_approx": 58, "negative_review_rate": 16.4,
+                       "score_distribution": {"5": 57.3, "4": 19.2, "3": 8.2, "2": 3.2, "1": 11.4}}
+        beh_summary = {"payment_methods": [{"payment_type": "credit_card", "pct_of_total": 75.2}]}
+        opp_summary = {"seller_tier_distribution": {"Platinum": 41.7, "Gold": 44.2},
+                       "delay_by_state": [{"uf": "AL", "delay_rate_pct": 24.9}],
+                       "top_opportunity_routes": [{"route": "CE → AM"}]}
+
+        result = generate_kpi_dashboard(summary, log_summary, sat_summary, beh_summary, opp_summary)
+        assert len(result) > 100
+        assert "DASHBOARD EXECUTIVO" in result
+
+    def test_contains_all_kpis(self):
+        summary = {"total_revenue": 16570000, "avg_ticket_overall": 140.87, "total_orders": 99441}
+        log_summary = {"avg_total_lead_time_days": 12.5, "delay_rate_pct": 7.7}
+        sat_summary = {"nps_approx": 58, "negative_review_rate": 16.4,
+                       "score_distribution": {"5": 57.3}}
+        beh_summary = {"payment_methods": [{"payment_type": "credit_card", "pct_of_total": 75.2}]}
+        opp_summary = {"seller_tier_distribution": {"Platinum": 41.7, "Gold": 44.2},
+                       "delay_by_state": [], "top_opportunity_routes": []}
+
+        result = generate_kpi_dashboard(summary, log_summary, sat_summary, beh_summary, opp_summary)
+        assert "Receita Total" in result
+        assert "Ticket Médio" in result
+        assert "NPS" in result
+        assert "Lead Time Médio" in result
+        assert "Taxa de Atraso" in result
+        assert "5 estrelas" in result
+        assert "1-2 estrelas" in result
+        assert "Cartão de Crédito" in result
+        assert "Platinum/Gold" in result
+        assert "estados com atraso" in result
+        assert "Rotas mais críticas" in result
+
+    def test_status_indicators_present(self):
+        summary = {"total_revenue": 16570000, "avg_ticket_overall": 140.87, "total_orders": 99441}
+        log_summary = {"avg_total_lead_time_days": 12.5, "delay_rate_pct": 7.7}
+        sat_summary = {"nps_approx": 58, "negative_review_rate": 16.4,
+                       "score_distribution": {"5": 57.3}}
+        beh_summary = {"payment_methods": [{"payment_type": "credit_card", "pct_of_total": 75.2}]}
+        opp_summary = {"seller_tier_distribution": {"Platinum": 41.7, "Gold": 44.2},
+                       "delay_by_state": [], "top_opportunity_routes": []}
+
+        result = generate_kpi_dashboard(summary, log_summary, sat_summary, beh_summary, opp_summary)
+        assert "🟢" in result
+        assert "🟠" in result
+        assert "🔴" in result
+
+    def test_legend_includes_all_statuses(self):
+        summary = {"total_revenue": 16570000, "avg_ticket_overall": 140.87, "total_orders": 99441}
+        log_summary = {"avg_total_lead_time_days": 12.5, "delay_rate_pct": 7.7}
+        sat_summary = {"nps_approx": 58, "negative_review_rate": 16.4,
+                       "score_distribution": {"5": 57.3}}
+        beh_summary = {"payment_methods": [{"payment_type": "credit_card", "pct_of_total": 75.2}]}
+        opp_summary = {"seller_tier_distribution": {"Platinum": 41.7, "Gold": 44.2},
+                       "delay_by_state": [], "top_opportunity_routes": []}
+
+        result = generate_kpi_dashboard(summary, log_summary, sat_summary, beh_summary, opp_summary)
+        assert "Legenda" in result
+        assert "🟢=Bom" in result
+        assert "🟡=Atenção" in result
+        assert "🟠=Risco moderado" in result
+        assert "🔴=Crítico" in result
