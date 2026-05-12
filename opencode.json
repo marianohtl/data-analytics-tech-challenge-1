@@ -1,0 +1,48 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": [
+    "{file:./AGENTS.md}",
+    "{file:./SPECS.md}"
+  ],
+  "agent": {
+    "dev": {
+      "description": "Implements features and code changes following the project's dev workflow",
+      "mode": "subagent",
+      "permission": {
+        "read": "allow",
+        "edit": "allow",
+        "glob": "allow",
+        "grep": "allow",
+        "list": "allow",
+        "bash": "allow",
+        "task": "deny"
+      }
+    },
+    "unit-testing": {
+      "description": "Runs tests, coverage, and mutation analysis with Detroit-school pytest conventions",
+      "mode": "subagent",
+      "permission": {
+        "read": "allow",
+        "edit": "deny",
+        "glob": "allow",
+        "grep": "allow",
+        "list": "allow",
+        "bash": "allow",
+        "task": "deny"
+      }
+    },
+    "planning": {
+      "description": "Plans work by splitting tasks into small, atomic commits with clear scope",
+      "mode": "subagent",
+      "permission": {
+        "read": "allow",
+        "edit": "deny",
+        "glob": "allow",
+        "grep": "allow",
+        "list": "allow",
+        "bash": "deny",
+        "task": "deny"
+      }
+    }
+  }
+}

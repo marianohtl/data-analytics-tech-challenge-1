@@ -156,18 +156,20 @@ def top_sellers(df: pd.DataFrame, n: int = 10) -> pd.DataFrame:
                      "avg_delivery_time"]
         )
 
-    result = (
-        df.groupby(["seller_id", "seller_state"], dropna=False)
-        .agg(
-            total_revenue=("total_revenue", "sum"),
-            order_count=("order_id", "nunique"),
-            avg_delivery_time=("total_lead_time_days", "mean"),
-        )
-        .reset_index()
-    )
+    agg_dict = {
+        "total_revenue": ("total_revenue", "sum"),
+        "order_count": ("order_id", "nunique"),
+    }
+
+    # Only include avg_delivery_time if the column exists
+    if "total_lead_time_days" in df.columns:
+        agg_dict["avg_delivery_time"] = ("total_lead_time_days", "mean")
+
+    result = df.groupby(["seller_id", "seller_state"], dropna=False).agg(**agg_dict).reset_index()
 
     result["total_revenue"] = result["total_revenue"].round(2)
-    result["avg_delivery_time"] = result["avg_delivery_time"].round(2)
+    if "avg_delivery_time" in result.columns:
+        result["avg_delivery_time"] = result["avg_delivery_time"].round(2)
     result = result.sort_values("total_revenue", ascending=False).head(n).reset_index(drop=True)
     return result
 

@@ -12,6 +12,7 @@ import pytest
 from fase_1.analysis.growth_revenue import (
     average_ticket_trend,
     category_profitability,
+    load_growth_data,
     monthly_order_evolution,
     revenue_by_category,
     revenue_by_state,
@@ -88,30 +89,33 @@ def growth_df():
             "2024-01-11", "2024-01-16", "2024-02-11", "2024-02-21", "2024-03-06",
             "2024-03-16", "2024-03-21", "2024-04-02", "2024-04-11", "2024-04-21",
         ]),
-        "order_delivered_customer_date": pd.to_datetime([
+      "order_delivered_customer_date": pd.to_datetime([
             "2024-01-20", "2024-01-25", "2024-02-20", "2024-03-01", "2024-03-15",
             "2024-03-25", "2024-03-30", "2024-04-10", "2024-04-20", "2024-05-01",
         ]),
+        "total_lead_time_days": [10.0, 10.0, 10.0, 10.0, 10.0,
+                                  10.0, 10.0, 10.0, 10.0, 10.0],
     })
 
 
 @pytest.fixture
 def empty_df():
-    """DataFrame vazio com as colunas corretas."""
-    return pd.DataFrame({
-        "order_id": pd.Series(dtype="str"),
-        "customer_state": pd.Series(dtype="str"),
-        "seller_state": pd.Series(dtype="str"),
-        "order_purchase_timestamp": pd.Series(dtype="datetime64[ms]"),
-        "total_revenue": pd.Series(dtype="float32"),
-        "avg_ticket": pd.Series(dtype="float32"),
-        "product_category_name_pt": pd.Series(dtype="str"),
-        "product_id": pd.Series(dtype="str"),
-        "seller_id": pd.Series(dtype="str"),
-        "order_delivered_carrier_date": pd.Series(dtype="datetime64[ms]"),
-        "order_delivered_customer_date": pd.Series(dtype="datetime64[ms]"),
-        "month_key": pd.Series(dtype="str"),
-    })
+        """DataFrame vazio com as colunas corretas."""
+        return pd.DataFrame({
+            "order_id": pd.Series(dtype="str"),
+            "customer_state": pd.Series(dtype="str"),
+            "seller_state": pd.Series(dtype="str"),
+            "order_purchase_timestamp": pd.Series(dtype="datetime64[ms]"),
+            "total_revenue": pd.Series(dtype="float32"),
+            "avg_ticket": pd.Series(dtype="float32"),
+            "product_category_name_pt": pd.Series(dtype="str"),
+            "product_id": pd.Series(dtype="str"),
+            "seller_id": pd.Series(dtype="str"),
+            "order_delivered_carrier_date": pd.Series(dtype="datetime64[ms]"),
+            "order_delivered_customer_date": pd.Series(dtype="datetime64[ms]"),
+            "total_lead_time_days": pd.Series(dtype="float32"),
+            "month_key": pd.Series(dtype="str"),
+        })
 
 
 # ---------------------------------------------------------------------------
@@ -273,7 +277,7 @@ class TestTopProducts:
 class TestTopSellers:
     def test_returns_correct_columns(self, growth_df):
         result = top_sellers(growth_df)
-        expected_cols = {"seller_id", "seller_state", "revenue", "order_count", "avg_delivery_time"}
+        expected_cols = {"seller_id", "seller_state", "total_revenue", "order_count", "avg_delivery_time"}
         assert set(result.columns) == expected_cols
 
     def test_limit_n(self, growth_df):
@@ -282,7 +286,7 @@ class TestTopSellers:
 
     def test_sorted_by_revenue_desc(self, growth_df):
         result = top_sellers(growth_df)
-        revenues = result["revenue"].tolist()
+        revenues = result["total_revenue"].tolist()
         assert revenues == sorted(revenues, reverse=True)
 
     def test_avg_delivery_time_computed(self, growth_df):
@@ -293,7 +297,7 @@ class TestTopSellers:
     def test_empty_dataframe(self, empty_df):
         result = top_sellers(empty_df)
         assert result.empty
-        assert set(result.columns) == {"seller_id", "seller_state", "revenue", "order_count", "avg_delivery_time"}
+        assert set(result.columns) == {"seller_id", "seller_state", "total_revenue", "order_count", "avg_delivery_time"}
 
 
 # ---------------------------------------------------------------------------

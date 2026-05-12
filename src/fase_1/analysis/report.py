@@ -250,7 +250,9 @@ def generate_satisfaction_summary(df: pd.DataFrame) -> dict[str, Any]:
     score_distribution = {}
     if not score_dist.empty:
         for _, row in score_dist.iterrows():
-            score_distribution[int(row["score"])] = float(row["pct_of_total"])
+            score = row["score"]
+            if pd.notna(score):
+                score_distribution[int(score)] = float(row["pct_of_total"])
 
     return {
         "avg_review_score": avg_score,

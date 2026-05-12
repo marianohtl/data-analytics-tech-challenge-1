@@ -1,0 +1,3 @@
+"""
+Geração de apresentações PowerPoint.
+"""

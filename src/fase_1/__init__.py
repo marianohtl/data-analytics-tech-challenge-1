@@ -467,6 +467,24 @@ def build_parser() -> argparse.ArgumentParser:
         default=False,
         help="Forçar re-execução do pipeline mesmo com dados existentes",
     )
+    parser.add_argument(
+        "--dashboard",
+        action="store_true",
+        default=False,
+        help="Gerar dashboard KPI em texto",
+    )
+    parser.add_argument(
+        "--pptx",
+        action="store_true",
+        default=False,
+        help="Gerar apresentação PowerPoint (10 slides)",
+    )
+    parser.add_argument(
+        "--output-pptx",
+        type=str,
+        default="reports/presentation.pptx",
+        help="Caminho de saída da apresentação PowerPoint (padrão: reports/presentation.pptx)",
+    )
     return parser
 
 
@@ -549,6 +567,32 @@ def main(argv: list[str] | None = None) -> int:
         # Print executive summary to stdout
         presentation = format_for_presentation(all_summaries)
         print(presentation)
+
+        # KPI Dashboard
+        if args.dashboard:
+            from fase_1.analysis.report import generate_kpi_dashboard
+            dashboard = generate_kpi_dashboard(
+                all_summaries,
+                log_results["logistics_summary"] if run_logistics else {},
+                sat_results["satisfaction_summary"] if run_satisfaction else {},
+                beh_results["behavior_summary"] if run_behavior else {},
+                opp_results["opportunities_summary"] if run_opportunities else {},
+            )
+            print("")
+            print(dashboard)
+
+        # PowerPoint generation
+        if args.pptx:
+            from fase_1.presentation.pptx_generator import generate_presentation
+            pptx_path = generate_presentation(
+                output_path=args.output_pptx,
+                exec_summary=all_summaries,
+                log_summary=log_results["logistics_summary"] if run_logistics else {},
+                sat_summary=sat_results["satisfaction_summary"] if run_satisfaction else {},
+                beh_summary=beh_results["behavior_summary"] if run_behavior else {},
+                opp_summary=opp_results["opportunities_summary"] if run_opportunities else {},
+            )
+            print(f"\n✅ Apresentação PowerPoint gerada: {pptx_path}")
 
     return 0
 

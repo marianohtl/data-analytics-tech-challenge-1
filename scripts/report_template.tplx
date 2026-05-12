@@ -1,0 +1,51 @@
+% report_template.tplx
+((* extends 'article.tplx' *))
+
+((* block docclass *))
+\documentclass[11pt,a4paper]{article}
+((* endblock docclass *))
+
+((* block packages *))
+\usepackage{fontspec}
+\usepackage{xcolor}
+\usepackage{geometry}
+\usepackage{fancyhdr}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{float}
+\usepackage{adjustbox}
+
+% Geometry settings (matching pandoc)
+\geometry{a4paper, margin=1in}
+
+% Font settings (matching pandoc)
+\setmainfont{Roboto}
+\setsansfont{Roboto}
+\setmonofont{Courier New}
+
+% Header/footer settings
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\leftmark}
+\fancyhead[R]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Auto-size images to fit text width
+\let\includegraphicsbak\includegraphics
+\renewcommand\includegraphics[2][]{%
+  \adjustbox{max width=\textwidth,keepaspectratio}{\includegraphicsbak[#1]{#2}}%
+}
+
+((* endblock packages *))
+
+((* block define_Pygments *))
+% Custom Pygments style (tango theme)
+\definecolor{py-keyword}{RGB}{136,18,128}
+\definecolor{py-comment}{RGB}{98,98,98}
+\definecolor{py-string}{RGB}{42,161,152}
+\definecolor{py-number}{RGB}{42,161,152}
+\definecolor{py-operator}{RGB}{136,18,128}
+((* endblock define_Pygments *))

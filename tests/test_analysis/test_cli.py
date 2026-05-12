@@ -45,6 +45,7 @@ def mock_growth_df():
         "seller_id": ["seller-1", "seller-2", "seller-1"],
         "order_delivered_carrier_date": pd.to_datetime(["2024-01-11", "2024-01-16", "2024-02-11"]),
         "order_delivered_customer_date": pd.to_datetime(["2024-01-20", "2024-01-25", "2024-02-20"]),
+        "total_lead_time_days": [10.0, 10.0, 10.0],
     })
 
 

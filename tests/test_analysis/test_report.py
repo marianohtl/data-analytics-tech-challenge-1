@@ -91,6 +91,8 @@ def growth_df():
             "2024-01-20", "2024-01-25", "2024-02-20", "2024-03-01", "2024-03-15",
             "2024-03-25", "2024-03-30", "2024-04-10", "2024-04-20", "2024-05-01",
         ]),
+        "total_lead_time_days": [10.0, 10.0, 10.0, 10.0, 10.0,
+                                  10.0, 10.0, 10.0, 10.0, 10.0],
     })
 
 
@@ -448,7 +450,7 @@ class TestGetTopPerformers:
             seller = result["top_sellers"][0]
             assert "seller_id" in seller
             assert "seller_state" in seller
-            assert "revenue" in seller
+            assert "total_revenue" in seller
             assert "order_count" in seller
             assert "avg_delivery_time" in seller
 

@@ -1,0 +1,72 @@
+((*- extends 'base.tex.j2' -*))
+
+((*- block docclass -*))
+\documentclass[11pt,a4paper]{article}
+((*- endblock docclass -*))
+
+((*- block packages -*))
+\usepackage{graphicx}
+\setkeys{Gin}{keepaspectratio}
+\usepackage{caption}
+\DeclareCaptionFormat{nocaption}{}
+\captionsetup{format=nocaption,aboveskip=0pt,belowskip=0pt}
+\usepackage{float}
+\floatplacement{figure}{H}
+\usepackage{xcolor}
+\usepackage{enumerate}
+\usepackage{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{textcomp}
+\AtBeginDocument{%
+    \def\PYZsq{\textquotesingle}%
+}
+\usepackage{upquote}
+\usepackage{eurosym}
+\usepackage{iftex}
+\ifPDFTeX
+    \usepackage[T1]{fontenc}
+    \IfFileExists{alphabeta.sty}{\usepackage{alphabeta}}{\usepackage[mathletters]{ucs}\usepackage[utf8x]{inputenc}}
+\else
+    \usepackage{fontspec}
+    \usepackage{unicode-math}
+\fi
+\usepackage{fancyvrb}
+\usepackage{grffile}
+\makeatletter
+\@ifpackagelater{grffile}{2019/11/01}{\def\Gread@@xetex#1{%
+    \IfFileExists{"\Gin@base".bb}{\Gread@eps{\Gin@base.bb}}{\Gread@@xetex@aux#1}%
+}}{\def\Gread@@xetex#1{%
+    \IfFileExists{"\Gin@base".bb}{\Gread@eps{\Gin@base.bb}}{\Gread@@xetex@aux#1}%
+}}
+\makeatother
+\usepackage[Export]{adjustbox}
+\adjustboxset{max size={0.9\linewidth}{0.9\paperheight}}
+\usepackage{hyperref}
+\usepackage{titling}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{calc}
+\usepackage[inline]{enumitem}
+\usepackage[normalem]{ulem}
+\usepackage{soul}
+\usepackage{mathrsfs}
+\usepackage{fancyhdr}
+
+% --- Custom: fonts and geometry (matching pandoc) ---
+\setmainfont{Roboto}
+\setsansfont{Roboto}
+\setmonofont{Courier New}
+
+% --- Custom: header/footer ---
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\leftmark}
+\fancyhead[R]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+((*- endblock packages -*))
+
+((*- block margins -*))
+\geometry{a4paper, margin=1in}
+((*- endblock margins -*))
