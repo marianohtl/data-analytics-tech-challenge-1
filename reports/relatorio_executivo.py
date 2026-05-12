@@ -323,7 +323,7 @@ _show_image("reports/receita_categoria.png")
 # MAPA DE CALOR DE RECEITA POR ESTADO
 # ============================================
 # Mapa coroplético usando a geometria dos estados (BrasilUFPolygon.shp)
-# com sobreposição de contorno suave para visualização contínua.
+# Cada estado é preenchido com cor proporcional à receita.
 
 gdf = shapefile.copy()
 gdf = gdf.to_crs("EPSG:4326")
@@ -333,22 +333,8 @@ gdf_rev = gdf.merge(state_rev, left_on="UF", right_on="uf", how="left")
 gdf_rev["revenue"] = gdf_rev["revenue"].fillna(0)
 
 fig, ax = plt.subplots(figsize=(14, 10))
-gdf_rev.plot(column="revenue", cmap="YlOrRd", linewidth=0.8, ax=ax, edgecolor="black", legend=True, legend_kwds={"label": "Receita (R$)"})
-# Add smooth contour overlay using state centroids
-from scipy.interpolate import griddata
-centroids = gdf_rev.geometry.centroid
-coords = np.column_stack((centroids.x, centroids.y))
-values = gdf_rev["revenue"].values / 1e6
-lat_min, lat_max = -33.7, 5.3
-lon_min, lon_max = -73.9, -34.8
-grid_lat = np.linspace(lat_min, lat_max, 200)
-grid_lon = np.linspace(lon_min, lon_max, 200)
-grid_lon, grid_lat = np.meshgrid(grid_lon, grid_lat)
-grid_values = griddata(coords, values, (grid_lon, grid_lat), method="cubic")
-contour = ax.contourf(grid_lon, grid_lat, grid_values, levels=15, cmap="YlOrRd", alpha=0.4)
+gdf_rev.plot(column="revenue", cmap="YlOrRd", linewidth=0.8, ax=ax, edgecolor="black", legend=True, legend_kwds={"label": "Receita (R$)", "orientation": "horizontal"})
 plt.title("Mapa de Calor de Receita por Estado (Brasil)", fontsize=14, fontweight="bold")
-ax.set_xlim(lon_min, lon_max)
-ax.set_ylim(lat_min, lat_max)
 ax.set_axis_off()
 fig.tight_layout()
 plt.savefig("reports/mapa_receita.png", dpi=150, bbox_inches="tight", facecolor="white")
@@ -487,7 +473,7 @@ _show_image("reports/nota_por_entrega.png")
 # MAPA DE CALOR DE TAXA DE ATRASO POR ESTADO
 # ============================================
 # Mapa coroplético usando a geometria dos estados (BrasilUFPolygon.shp)
-# com sobreposição de contorno suave para visualização contínua.
+# Cada estado é preenchido com cor proporcional à taxa de atraso.
 
 gdf_delay = shapefile.copy()
 gdf_delay = gdf_delay.to_crs("EPSG:4326")
@@ -495,21 +481,8 @@ gdf_delay = gdf_delay.merge(sla_state, left_on="UF", right_on="uf", how="left")
 gdf_delay["delay_rate_pct"] = gdf_delay["delay_rate_pct"].fillna(0)
 
 fig, ax = plt.subplots(figsize=(14, 10))
-gdf_delay.plot(column="delay_rate_pct", cmap="RdYlGn_r", linewidth=0.8, ax=ax, edgecolor="black", legend=True, legend_kwds={"label": "Taxa de Atraso (%)"})
-# Add smooth contour overlay using state centroids
-centroids = gdf_delay.geometry.centroid
-coords = np.column_stack((centroids.x, centroids.y))
-values = gdf_delay["delay_rate_pct"].values
-lat_min, lat_max = -33.7, 5.3
-lon_min, lon_max = -73.9, -34.8
-grid_lat = np.linspace(lat_min, lat_max, 200)
-grid_lon = np.linspace(lon_min, lon_max, 200)
-grid_lon, grid_lat = np.meshgrid(grid_lon, grid_lat)
-grid_values_delay = griddata(coords, values, (grid_lon, grid_lat), method="cubic")
-contour = ax.contourf(grid_lon, grid_lat, grid_values_delay, levels=15, cmap="RdYlGn_r", alpha=0.4)
+gdf_delay.plot(column="delay_rate_pct", cmap="RdYlGn_r", linewidth=0.8, ax=ax, edgecolor="black", legend=True, legend_kwds={"label": "Taxa de Atraso (%)", "orientation": "horizontal"})
 plt.title("Mapa de Calor de Taxa de Atraso por Estado (Brasil)", fontsize=14, fontweight="bold")
-ax.set_xlim(lon_min, lon_max)
-ax.set_ylim(lat_min, lat_max)
 ax.set_axis_off()
 fig.tight_layout()
 plt.savefig("reports/top10_atraso.png", dpi=150, bbox_inches="tight", facecolor="white")

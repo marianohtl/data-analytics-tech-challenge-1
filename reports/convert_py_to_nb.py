@@ -45,7 +45,10 @@ def parse_cells(source: str) -> list[tuple[str, str]]:
         if m:
             # Save previous cell if non-empty
             if current_lines:
-                cells.append((current_type, "\n".join(current_lines)))
+                content = "\n".join(current_lines)
+                if current_type == "markdown":
+                    content = re.sub(r"^#\s?", "", content, flags=re.MULTILINE)
+                cells.append((current_type, content))
             # Determine new cell type
             if m.group(1) is not None:
                 current_type = "markdown"
@@ -57,7 +60,10 @@ def parse_cells(source: str) -> list[tuple[str, str]]:
 
     # Save last cell
     if current_lines:
-        cells.append((current_type, "\n".join(current_lines)))
+        content = "\n".join(current_lines)
+        if current_type == "markdown":
+            content = re.sub(r"^#\s?", "", content, flags=re.MULTILINE)
+        cells.append((current_type, content))
 
     return cells
 
