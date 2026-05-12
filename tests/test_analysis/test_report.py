@@ -9,6 +9,7 @@ import pytest
 
 from fase_1.analysis.report import (
     format_for_presentation,
+    generate_actionable_recommendations,
     generate_behavior_summary,
     generate_executive_summary,
     generate_kpi_dashboard,
@@ -854,6 +855,76 @@ class TestGenerateOpportunitiesSummary:
         assert result["top_opportunity_sellers"] == []
         assert result["category_quadrant_distribution"] == {}
         assert result["pricing_recommendations"] == {}
+
+
+# ---------------------------------------------------------------------------
+# generate_actionable_recommendations
+# ---------------------------------------------------------------------------
+
+class TestGenerateActionableRecommendations:
+    def test_returns_six_recommendations(self):
+        opp_summary = {
+            "top_opportunity_routes": [{"route": "CE → AM", "delay_rate_pct": 24.9, "total_revenue": 500000}],
+            "high_potential_states": [{"uf": "AL"}, {"uf": "SE"}, {"uf": "PI"}],
+            "seller_tier_distribution": {"Platinum": 41.7, "Gold": 44.2, "Silver": 6.1, "Bronze": 7.9},
+            "cross_sell_opportunities": [{"category": "Pcs"}, {"category": "Portáteis"}],
+        }
+        log_summary = {"delay_rate_pct": 7.7}
+        beh_summary = {"repeat_purchase_rate": 2.5, "rfm_distribution": {"Champions": 1000}}
+        sat_summary = {"nps_approx": 58}
+
+        result = generate_actionable_recommendations(opp_summary, log_summary, beh_summary, sat_summary)
+        assert len(result) == 6
+
+    def test_recommendations_have_required_fields(self):
+        opp_summary = {
+            "top_opportunity_routes": [{"route": "SP → RJ", "delay_rate_pct": 16.6, "total_revenue": 1000000}],
+            "high_potential_states": [{"uf": "SP"}],
+            "seller_tier_distribution": {"Platinum": 41.7, "Gold": 44.2},
+            "cross_sell_opportunities": [{"category": "Test"}],
+        }
+        log_summary = {}
+        beh_summary = {"repeat_purchase_rate": 0.0, "rfm_distribution": {}}
+        sat_summary = {}
+
+        result = generate_actionable_recommendations(opp_summary, log_summary, beh_summary, sat_summary)
+        for rec in result:
+            assert "priority" in rec
+            assert "action" in rec
+            assert "target_metric" in rec
+            assert "estimated_impact" in rec
+            assert "rationale" in rec
+
+    def test_recommendations_are_prioritized(self):
+        opp_summary = {
+            "top_opportunity_routes": [{"route": "A → B", "delay_rate_pct": 20.0, "total_revenue": 100000}],
+            "high_potential_states": [{"uf": "X"}],
+            "seller_tier_distribution": {"Platinum": 50.0, "Gold": 30.0},
+            "cross_sell_opportunities": [{"category": "Cat"}],
+        }
+        beh_summary = {"repeat_purchase_rate": 1.0, "rfm_distribution": {}}
+        log_summary = {}
+        sat_summary = {}
+
+        result = generate_actionable_recommendations(opp_summary, log_summary, beh_summary, sat_summary)
+        priorities = [rec["priority"] for rec in result]
+        assert priorities == sorted(priorities)
+
+    def test_includes_route_recommendation(self):
+        opp_summary = {
+            "top_opportunity_routes": [{"route": "CE → AM", "delay_rate_pct": 24.9, "total_revenue": 500000}],
+            "high_potential_states": [],
+            "seller_tier_distribution": {},
+            "cross_sell_opportunities": [],
+        }
+        beh_summary = {"repeat_purchase_rate": 0.0, "rfm_distribution": {}}
+        log_summary = {}
+        sat_summary = {}
+
+        result = generate_actionable_recommendations(opp_summary, log_summary, beh_summary, sat_summary)
+        first_rec = result[0]
+        assert "CE → AM" in first_rec["action"]
+        assert "logística" in first_rec["action"].lower()
 
 
 # ---------------------------------------------------------------------------
