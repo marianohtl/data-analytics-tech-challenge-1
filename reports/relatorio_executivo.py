@@ -3,6 +3,20 @@
 # Run as script: python reports/relatorio_executivo.py
 # Cell markers: # %% [markdown] = markdown cell, # %% = code cell
 #
+# =============================================================================
+# RELATÓRIO EXECUTIVO — PERFORMANCE & OPORTUNIDADES DE CRESCIMENTO
+# =============================================================================
+#
+# Fonte: Brazilian E-Commerce Public Dataset by Olist (2016–2018)
+# Pedidos analisados: 99.441 | Receita Total: R$ 16,57 Mi
+#
+# Como usar:
+#   python reports/relatorio_executivo.py          # gera todos os PNGs
+#   python reports/convert_py_to_nb.py             # converte .py → .ipynb
+#   jupyter nbconvert --to pdf reports/...ipynb    # exporta PDF
+#
+# Cell markers: # %% [markdown] = markdown, # %% = code
+#
 # %% [markdown]
 # # RELATÓRIO EXECUTIVO — PERFORMANCE & OPORTUNIDADES DE CRESCIMENTO
 # ## Olist E-commerce Dataset
@@ -42,6 +56,15 @@ from datetime import datetime
 from IPython.display import Image, display
 
 matplotlib.use("Agg")
+
+def _show_image(path):
+    """Display image in notebook, or print path when run as script."""
+    try:
+        from IPython.display import display, Image
+        display(Image(filename=path))
+    except ImportError:
+        print(f"  Saved: {path}")
+
 
 # ============================================
 # LIMPAR CACHE DE FONTES (evita warnings de font not found)
@@ -204,7 +227,7 @@ for ax, (val, label) in zip(axes, metrics):
 plt.tight_layout()
 plt.savefig("reports/metrics_key.png", dpi=150, bbox_inches="tight", facecolor="white")
 plt.close()
-display(Image(filename="reports/metrics_key.png"))
+_show_image("reports/metrics_key.png")
 
 # %% [markdown]
 # ---
@@ -255,7 +278,7 @@ plt.savefig(
     "reports/evolucao_mensal.png", dpi=150, bbox_inches="tight", facecolor="white"
 )
 plt.close()
-display(Image(filename="reports/evolucao_mensal.png"))
+_show_image("reports/evolucao_mensal.png")
 
 # %% [markdown]
 # **Gráfico:** Receita por Categoria de Produto — barras horizontais (Top 15)
@@ -288,7 +311,7 @@ plt.savefig(
     "reports/receita_categoria.png", dpi=150, bbox_inches="tight", facecolor="white"
 )
 plt.close()
-display(Image(filename="reports/receita_categoria.png"))
+_show_image("reports/receita_categoria.png")
 
 # %% [markdown]
 # **Gráfico:** Receita por Estado — mapa coroplético do Brasil usando shapefile
@@ -304,7 +327,7 @@ plt.title("Receita Total por Estado (UF)", fontsize=14, fontweight="bold")
 ax.set_axis_off()
 fig.tight_layout()
 plt.savefig("reports/mapa_receita.png", dpi=150, bbox_inches="tight", facecolor="white")
-display(Image(filename="reports/mapa_receita.png"))
+_show_image("reports/mapa_receita.png")
 
 # %% [markdown]
 # ---
@@ -354,7 +377,7 @@ plt.savefig(
     "reports/lead_time_etapas.png", dpi=150, bbox_inches="tight", facecolor="white"
 )
 plt.close()
-display(Image(filename="reports/lead_time_etapas.png"))
+_show_image("reports/lead_time_etapas.png")
 
 # %% [markdown]
 # **Gráfico 1:** Tempo Estimado vs Avaliação do Cliente — gráfico de bolhas
@@ -391,7 +414,7 @@ plt.savefig(
     facecolor="white",
 )
 plt.close()
-display(Image(filename="reports/correlacao_atraso_review.png"))
+_show_image("reports/correlacao_atraso_review.png")
 
 # Chart 2: Bar chart - avg review score by delivery time bucket
 fig, ax = plt.subplots(figsize=(10, 6))
@@ -426,7 +449,7 @@ plt.savefig(
     facecolor="white",
 )
 plt.close()
-display(Image(filename="reports/nota_por_entrega.png"))
+_show_image("reports/nota_por_entrega.png")
 
 # %% [markdown]
 # **Gráfico:** Top 10 Estados com Maior Taxa de Atraso — barras horizontais
@@ -461,7 +484,7 @@ for bar, val in zip(bars, top10_worst["delay_rate_pct"]):
 fig.tight_layout()
 plt.savefig("reports/top10_atraso.png", dpi=150, bbox_inches="tight", facecolor="white")
 plt.close()
-display(Image(filename="reports/top10_atraso.png"))
+_show_image("reports/top10_atraso.png")
 
 # %% [markdown]
 # **Gráfico:** Tempo de Entrega vs Nota de Avaliação — gráfico de bolhas com taxa de atraso como cor
@@ -499,7 +522,7 @@ plt.savefig(
     "reports/metodos_pagamento.png", dpi=150, bbox_inches="tight", facecolor="white"
 )
 plt.close()
-display(Image(filename="reports/metodos_pagamento.png"))
+_show_image("reports/metodos_pagamento.png")
 
 # %%
 top10_worst = sla_state.head(10).copy()
@@ -546,7 +569,7 @@ plt.title("Top 10 Estados com Maior Taxa de Atraso", fontsize=14, fontweight="bo
 fig.tight_layout()
 plt.savefig("reports/top10_atraso.png", dpi=150, bbox_inches="tight", facecolor="white")
 plt.close()
-display(Image(filename="reports/top10_atraso.png"))
+_show_image("reports/top10_atraso.png")
 
 # %% [markdown]
 # ---
@@ -586,7 +609,7 @@ plt.savefig(
     "reports/metodos_pagamento.png", dpi=150, bbox_inches="tight", facecolor="white"
 )
 plt.close()
-display(Image(filename="reports/metodos_pagamento.png"))
+_show_image("reports/metodos_pagamento.png")
 
 # %% [markdown]
 # **Gráfico:** Parcelas Médias por Tipo de Pagamento — gráfico de barras
@@ -609,7 +632,7 @@ ax.set_title(
 fig.tight_layout()
 plt.savefig("reports/parcelamento.png", dpi=150, bbox_inches="tight", facecolor="white")
 plt.close()
-display(Image(filename="reports/parcelamento.png"))
+_show_image("reports/parcelamento.png")
 
 # %% [markdown]
 # ---
@@ -658,7 +681,7 @@ plt.savefig(
     "reports/distribuicao_scores.png", dpi=150, bbox_inches="tight", facecolor="white"
 )
 plt.close()
-display(Image(filename="reports/distribuicao_scores.png"))
+_show_image("reports/distribuicao_scores.png")
 
 # %% [markdown]
 # **Gráfico:** Nota Média por Categoria — barras horizontais (Top 20)
@@ -691,7 +714,7 @@ plt.savefig(
     "reports/nota_categoria.png", dpi=150, bbox_inches="tight", facecolor="white"
 )
 plt.close()
-display(Image(filename="reports/nota_categoria.png"))
+_show_image("reports/nota_categoria.png")
 
 # %% [markdown]
 # **Gráfico:** Satisfação e Avaliações Negativas ao Longo do Tempo — gráfico de linhas duplo
@@ -731,7 +754,7 @@ plt.savefig(
     "reports/evolucao_satisfacao.png", dpi=150, bbox_inches="tight", facecolor="white"
 )
 plt.close()
-display(Image(filename="reports/evolucao_satisfacao.png"))
+_show_image("reports/evolucao_satisfacao.png")
 
 # %% [markdown]
 # **Gráfico:** Principais Títulos de Avaliações Negativas — barras horizontais
@@ -756,7 +779,7 @@ plt.savefig(
     "reports/top_reclamacoes.png", dpi=150, bbox_inches="tight", facecolor="white"
 )
 plt.close()
-display(Image(filename="reports/top_reclamacoes.png"))
+_show_image("reports/top_reclamacoes.png")
 
 # %% [markdown]
 # ---
@@ -788,7 +811,7 @@ plt.title("Oportunidades de Cross-Sell por Categoria", fontsize=14, fontweight="
 fig.tight_layout()
 plt.savefig("reports/cross_sell.png", dpi=150, bbox_inches="tight", facecolor="white")
 plt.close()
-display(Image(filename="reports/cross_sell.png"))
+_show_image("reports/cross_sell.png")
 
 # %% [markdown]
 # **Gráfico:** Tiers de Vendedores — gráfico de barras
@@ -839,7 +862,7 @@ for bar, val in zip(bars, tier_counts["count"]):
 fig.tight_layout()
 plt.savefig("reports/sellers_tier.png", dpi=150, bbox_inches="tight", facecolor="white")
 plt.close()
-display(Image(filename="reports/sellers_tier.png"))
+_show_image("reports/sellers_tier.png")
 
 # %% [markdown]
 # **Gráfico:** Top 10 Rotas com Maior Atraso — barras horizontais
@@ -869,7 +892,7 @@ plt.savefig(
     "reports/rotas_criticas.png", dpi=150, bbox_inches="tight", facecolor="white"
 )
 plt.close()
-display(Image(filename="reports/rotas_criticas.png"))
+_show_image("reports/rotas_criticas.png")
 
 # %% [markdown]
 # ---
@@ -945,4 +968,36 @@ fig.text(0.5, 0.02, "Recomendações baseadas nas análises de logística, vende
 fig.tight_layout()
 plt.savefig("reports/recomendacoes.png", dpi=150, bbox_inches="tight", facecolor="white")
 plt.close()
-display(Image(filename="reports/recomendacoes.png"))
+_show_image("reports/recomendacoes.png")
+
+# =============================================================================
+# ENTRY POINT — run as script to generate all charts
+# =============================================================================
+if __name__ == "__main__":
+    print("=" * 60)
+    print("RELATÓRIO EXECUTIVO — Gerando gráficos...")
+    print("=" * 60)
+    print()
+    print("Arquivos gerados:")
+    print("  reports/metrics_key.png          — Dashboard de métricas-chave")
+    print("  reports/evolucao_mensal.png      — Evolução de pedidos e receita")
+    print("  reports/receita_categoria.png    — Receita por categoria (Top 15)")
+    print("  reports/mapa_receita.png         — Receita por estado (coroplético)")
+    print("  reports/lead_time_etapas.png     — Lead time por etapa")
+    print("  reports/correlacao_atraso_review.png — Atraso vs avaliação")
+    print("  reports/nota_por_entrega.png     — Nota por estimativa de entrega")
+    print("  reports/top10_atraso.png         — Top 10 estados com atraso")
+    print("  reports/metodos_pagamento.png    — Distribuição de pagamentos")
+    print("  reports/parcelamento.png         — Parcelas por método")
+    print("  reports/distribuicao_scores.png  — Distribuição de notas")
+    print("  reports/nota_categoria.png       — Nota por categoria (Top 20)")
+    print("  reports/evolucao_satisfacao.png  — Satisfação ao longo do tempo")
+    print("  reports/top_reclamacoes.png      — Principais reclamações")
+    print("  reports/cross_sell.png           — Oportunidades de cross-sell")
+    print("  reports/sellers_tier.png         — Tiers de vendedores")
+    print("  reports/rotas_criticas.png       — Rotas com maior atraso")
+    print("  reports/recomendacoes.png        — Recomendações executivas")
+    print()
+    print("=" * 60)
+    print("Geração concluída!")
+    print("=" * 60)
