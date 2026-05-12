@@ -238,9 +238,9 @@ _show_image("reports/metrics_key.png")
 # identificando os principais motores de receita e as categorias com melhor desempenho.
 
 # %% [markdown]
-# **Gráfico:** Evolução Mensal de Pedidos e Receita — gráfico de linhas com eixo duplo
+# **Gráfico:** Evolução Mensal de Pedidos e Receita — gráfico de linhas duplo com eixos contrastantes
 #
-# **Insight:** A receita atingiu o pico em novembro de 2017 (efeito Black Friday). Os pedidos cresceram consistentemente até o final de 2017, depois estabilizaram em 2018.
+# **Insight:** A receita atingiu o pico em novembro de 2017 (efeito Black Friday). Os pedidos cresceram consistentemente até o final de 2017, depois estabilizaram em 2018. Último mês possui dados parciais.
 
 # %%
 fig, ax1 = plt.subplots(figsize=(14, 6))
@@ -249,25 +249,59 @@ ax1.plot(
     monthly["month_key"],
     monthly["order_count"],
     "o-",
-    color=CORES[0],
+    color="#2171B5",
     linewidth=2,
-    label="Pedidos",
+    label="Número de Pedidos",
 )
 ax1.set_xlabel("Mês")
-ax1.set_ylabel("Número de Pedidos", color=CORES[0])
-ax1.tick_params(axis="y", labelcolor=CORES[0])
+ax1.set_ylabel("Número de Pedidos", color="#2171B5")
+ax1.tick_params(axis="y", labelcolor="#2171B5")
+ax1.grid(False)
 
 ax2 = ax1.twinx()
 ax2.plot(
     monthly["month_key"],
     monthly["total_revenue"] / 1e6,
     "s-",
-    color=CORES[1],
+    color="#E6550D",
     linewidth=2,
-    label="Receita (R$ Mi)",
+    label="Receita (Milhões R$)",
 )
-ax2.set_ylabel("Receita (Milhões R$)", color=CORES[1])
-ax2.tick_params(axis="y", labelcolor=CORES[1])
+ax2.set_ylabel("Receita (Milhões R$)", color="#E6550D")
+ax2.tick_params(axis="y", labelcolor="#E6550D")
+ax2.grid(False)
+
+# Highlight peak (Nov/2017)
+peak_idx = monthly["total_revenue"].idxmax()
+ax2.annotate(
+    "Pico Nov/2017 (Black Friday)",
+    xy=(peak_idx, monthly.loc[peak_idx, "total_revenue"] / 1e6),
+    xytext=(0.55, 0.95),
+    textcoords="axes fraction",
+    fontsize=9,
+    color="#E6550D",
+    fontweight="bold",
+    arrowprops=dict(arrowstyle="->", color="#E6550D"),
+    ha="center",
+)
+
+# Add footnote for last month (partial data)
+last_month = monthly.iloc[-1]
+ax1.annotate(
+    "Out/2018: dados parciais",
+    xy=(monthly["month_key"].iloc[-1], monthly["order_count"].iloc[-1]),
+    xytext=(0.55, 0.15),
+    textcoords="axes fraction",
+    fontsize=8,
+    style="italic",
+    color="#888",
+    ha="center",
+)
+
+# Dual legend
+lines1, labels1 = ax1.get_legend_handles_labels()
+lines2, labels2 = ax2.get_legend_handles_labels()
+ax1.legend(lines1 + lines2, labels1 + labels2, loc="upper left", fontsize=9)
 
 plt.title(
     "Evolução Mensal de Pedidos e Receita", fontsize=14, fontweight="bold", pad=15
@@ -281,7 +315,7 @@ plt.close()
 _show_image("reports/evolucao_mensal.png")
 
 # %% [markdown]
-# **Gráfico:** Receita por Categoria de Produto — barras horizontais (Top 15)
+# **Gráfico:** Receita por Categoria de Produto — barras horizontais com gradiente (Top 15)
 #
 # **Insight:** Beleza & Saúde lidera com R$ 1,5 Mi+ de receita. Relógios & Presentes e Cama/Mesa/Blanheria seguem.
 
@@ -291,20 +325,23 @@ top15["category_short"] = top15["category"].apply(
     lambda x: x.replace("_", " ").title() if isinstance(x, str) else x
 )
 
-fig, ax = plt.subplots(figsize=(10, 8))
-bars = ax.barh(range(len(top15)), top15["revenue"] / 1e6, color=CORES[:15])
+fig, ax = plt.subplots(figsize=(12, 9))
+revenue_vals = top15["revenue"].values / 1e6
+gradient_colors = plt.cm.RdYlGn_r(1 - revenue_vals / revenue_vals.max())
+bars = ax.barh(range(len(top15)), revenue_vals, color=gradient_colors, height=0.7)
 ax.set_yticks(range(len(top15)))
-ax.set_yticklabels(top15["category_short"])
+ax.set_yticklabels(top15["category_short"], fontsize=9)
 ax.set_xlabel("Receita (Milhões R$)")
 ax.invert_yaxis()
 plt.title("Receita por Categoria de Produto (Top 15)", fontsize=14, fontweight="bold")
-for bar, val in zip(bars, top15["revenue"] / 1e6):
+for bar, val in zip(bars, revenue_vals):
     ax.text(
         bar.get_width() + 0.05,
         bar.get_y() + bar.get_height() / 2,
         f"R$ {val:.1f} Mi",
         va="center",
         fontsize=9,
+        fontweight="bold",
     )
 fig.tight_layout()
 plt.savefig(
@@ -333,7 +370,24 @@ gdf_rev = gdf.merge(state_rev, left_on="UF", right_on="uf", how="left")
 gdf_rev["revenue"] = gdf_rev["revenue"].fillna(0)
 
 fig, ax = plt.subplots(figsize=(14, 10))
-gdf_rev.plot(column="revenue", cmap="YlOrRd", linewidth=0.8, ax=ax, edgecolor="black", legend=True, legend_kwds={"label": "Receita (R$)", "orientation": "vertical"})
+gdf_rev.plot(column="revenue", cmap="YlOrRd", linewidth=0.8, ax=ax, edgecolor="black", legend=True, legend_kwds={"label": "Receita (Milhões R$)", "orientation": "vertical"})
+
+# Highlight top 3 states with thicker border
+top3_states = state_rev.nlargest(3, "revenue")["uf"].tolist()
+for uf in top3_states:
+    mask = gdf_rev["UF"] == uf
+    gdf_rev[mask].boundary.plot(ax=ax, color="red", linewidth=2.5, zorder=10)
+
+# Add state labels (UF abbreviations)
+for _, row in gdf_rev.iterrows():
+    centroid = row["geometry"].centroid
+    ax.text(
+        centroid.x, centroid.y, row["UF"],
+        ha="center", va="center", fontsize=7,
+        fontweight="bold", color="white",
+        bbox=dict(boxstyle="round,pad=0.2", facecolor="#000000", alpha=0.5),
+    )
+
 plt.title("Mapa de Calor de Receita por Estado (Brasil)", fontsize=14, fontweight="bold")
 ax.set_axis_off()
 fig.tight_layout()
@@ -392,19 +446,22 @@ plt.close()
 _show_image("reports/lead_time_etapas.png")
 
 # %% [markdown]
-# **Gráfico 1:** Tempo Estimado vs Avaliação do Cliente — gráfico de bolhas
-# **Gráfico 2:** Nota Média por Estimativa de Entrega — gráfico de barras
+# **Gráfico 1:** Tempo Estimado vs Avaliação do Cliente — gráfico de bolhas com linha de tendência
+# **Gráfico 2:** Nota Média por Faixa de Entrega — gráfico de barras agrupadas
 #
 # **Insight:** Tempo estimado de entrega >50 dias correlaciona-se com notas de avaliação <2,5. Entregas rápidas (<10 dias) consistentemente atingem 4,5–5,0.
 
 # %%
 # Chart 1: Bubble chart - delivery time vs review score
+# Filter negative values and reduce bubble sizes
+bubble_data = delay_review[delay_review["delivery_estimate_bucket"] >= 0].copy()
+
 fig, ax = plt.subplots(figsize=(10, 7))
 scatter = ax.scatter(
-    delay_review["delivery_estimate_bucket"],
-    delay_review["avg_review_score"],
-    s=delay_review["order_count"] * 2,
-    c=delay_review["delay_rate_pct"],
+    bubble_data["delivery_estimate_bucket"],
+    bubble_data["avg_review_score"],
+    s=bubble_data["order_count"] * 0.5 + 20,
+    c=bubble_data["delay_rate_pct"],
     cmap="RdYlGn_r",
     alpha=0.7,
     edgecolors="gray",
@@ -412,12 +469,21 @@ scatter = ax.scatter(
 )
 ax.set_xlabel("Dias Estimados de Entrega")
 ax.set_ylabel("Nota Média de Avaliação")
+ax.set_xlim(-2, bubble_data["delivery_estimate_bucket"].max() + 5)
+
+# Linear regression trend line
+z = np.polyfit(bubble_data["delivery_estimate_bucket"], bubble_data["avg_review_score"], 1)
+p = np.poly1d(z)
+x_line = np.linspace(bubble_data["delivery_estimate_bucket"].min(), bubble_data["delivery_estimate_bucket"].max(), 100)
+ax.plot(x_line, p(x_line), "--r", linewidth=1.5, alpha=0.8, label="Linha de tendência")
+
 plt.title(
     "Tempo Estimado vs Avaliação do Cliente",
     fontsize=14,
     fontweight="bold",
 )
 plt.colorbar(scatter, label="Taxa de Atraso (%)")
+ax.legend(fontsize=9)
 fig.tight_layout()
 plt.savefig(
     "reports/correlacao_atraso_review.png",
@@ -428,31 +494,40 @@ plt.savefig(
 plt.close()
 _show_image("reports/correlacao_atraso_review.png")
 
-# Chart 2: Bar chart - avg review score by delivery time bucket
-fig, ax = plt.subplots(figsize=(10, 6))
-bars = ax.bar(
-    delay_review["delivery_estimate_bucket"],
-    delay_review["avg_review_score"],
-    color=["#2ECC71" if s >= 4 else "#F39C12" if s >= 3 else "#E74C3C" for s in delay_review["avg_review_score"]],
-    edgecolor="white",
-    linewidth=1.5,
+# Chart 2: Bar chart - avg review score by delivery time bucket (grouped ranges)
+# Group into delivery time ranges
+bins = [0, 5, 10, 20, 40, 100]
+bin_labels = ["0-5d", "5-10d", "10-20d", "20-40d", ">40d"]
+delay_review_filtered = delay_review[delay_review["delivery_estimate_bucket"] >= 0].copy()
+delay_review_filtered["range"] = pd.cut(
+    delay_review_filtered["delivery_estimate_bucket"],
+    bins=bins, labels=bin_labels, right=True
 )
-ax.set_xlabel("Dias Estimados de Entrega")
+range_scores = delay_review_filtered.groupby("range", observed=True)["avg_review_score"].mean()
+
+fig, ax = plt.subplots(figsize=(10, 6))
+colors_bar = ["#2ECC71" if s >= 4 else "#F39C12" if s >= 3 else "#E74C3C" for s in range_scores.values]
+bars = ax.bar(range_scores.index, range_scores.values, color=colors_bar, edgecolor="white", linewidth=1.5)
+ax.set_xlabel("Faixa de Dias Estimados de Entrega")
 ax.set_ylabel("Nota Média de Avaliação")
 ax.set_ylim(0, 5.5)
-plt.title("Nota Média por Estimativa de Entrega", fontsize=14, fontweight="bold")
+
+# Reference line at 4.5
+ax.axhline(y=4.5, color="#2171B5", linestyle="--", linewidth=1.5, alpha=0.8, label="Meta de satisfação (4,5)")
 
 # Add values on bars
-for bar, val in zip(bars, delay_review["avg_review_score"]):
+for bar, val in zip(bars, range_scores.values):
     ax.text(
         bar.get_x() + bar.get_width() / 2,
         bar.get_height() + 0.1,
         f"{val:.2f}",
         ha="center",
-        fontsize=9,
+        fontsize=10,
         fontweight="bold",
     )
 
+ax.legend(fontsize=9)
+plt.title("Nota Média por Faixa de Entrega", fontsize=14, fontweight="bold")
 fig.tight_layout()
 plt.savefig(
     "reports/nota_por_entrega.png",
@@ -464,9 +539,9 @@ plt.close()
 _show_image("reports/nota_por_entrega.png")
 
 # %% [markdown]
-# **Gráfico:** Mapa de calor de Taxa de Atraso por Estado — interpolação IDW sobre geometria dos estados
+# **Gráfico:** Mapa de calor de Taxa de Atraso por Estado — coroplético com geometria dos estados
 #
-# **Insight:** Alagoas (AL) tem a maior taxa de atraso (24,9%). MA, SE, CE e PI também superam 15%. O mapa revela clusters regionais de atraso no Nordeste.
+# **Insight:** Alagoas (AL) tem a maior taxa de atraso (24,9%). MA, SE, CE e PI também superam 15%. O mapa revela clusters regionais de atraso no Norte/Nordeste.
 
 # %%
 # ============================================
@@ -481,8 +556,25 @@ gdf_delay = gdf_delay.merge(sla_state, left_on="UF", right_on="uf", how="left")
 gdf_delay["delay_rate_pct"] = gdf_delay["delay_rate_pct"].fillna(0)
 
 fig, ax = plt.subplots(figsize=(14, 10))
-gdf_delay.plot(column="delay_rate_pct", cmap="RdYlGn_r", linewidth=0.8, ax=ax, edgecolor="black", legend=True, legend_kwds={"label": "Taxa de Atraso (%)", "orientation": "vertical"})
-plt.title("Mapa de Calor de Taxa de Atraso por Estado (Brasil)", fontsize=14, fontweight="bold")
+gdf_delay.plot(column="delay_rate_pct", cmap="RdBu_r", linewidth=0.8, ax=ax, edgecolor="black", legend=True, legend_kwds={"label": "Taxa de Atraso (%)", "orientation": "vertical"})
+
+# Highlight top 3 worst states
+top3_delay = sla_state.nlargest(3, "delay_rate_pct")
+for _, row in top3_delay.iterrows():
+    mask = gdf_delay["UF"] == row["uf"]
+    gdf_delay[mask].boundary.plot(ax=ax, color="red", linewidth=2.5, zorder=10)
+
+# Add state labels
+for _, row in gdf_delay.iterrows():
+    centroid = row["geometry"].centroid
+    ax.text(
+        centroid.x, centroid.y, row["UF"],
+        ha="center", va="center", fontsize=7,
+        fontweight="bold", color="white",
+        bbox=dict(boxstyle="round,pad=0.2", facecolor="#000000", alpha=0.5),
+    )
+
+plt.title("Taxa de Atraso por Estado – Concentração no Norte/Nordeste", fontsize=14, fontweight="bold")
 ax.set_axis_off()
 fig.tight_layout()
 plt.savefig("reports/top10_atraso.png", dpi=150, bbox_inches="tight", facecolor="white")
@@ -504,7 +596,7 @@ _show_image("reports/top10_atraso.png")
 # crescimento da base de clientes.
 
 # %% [markdown]
-# **Gráfico:** Métodos de Pagamento — gráfico de pizza
+# **Gráfico:** Métodos de Pagamento — barras horizontais
 #
 # **Insight:** Cartão de crédito domina (75,2%), seguido por boleto (19,5%).
 
@@ -513,31 +605,25 @@ pay_top = pay_dist.head(5)
 others_count = pay_dist["order_count"].sum() - pay_top["order_count"].sum()
 labels = pay_top["payment_type"].str.replace("_", " ").str.title().tolist() + ["Outros"]
 sizes = pay_top["order_count"].tolist() + [int(others_count)]
-colors = CORES[: len(labels)]
 
-fig, ax = plt.subplots(figsize=(8, 8))
-wedges, texts, autotexts = ax.pie(
-    sizes,
-    labels=labels,
-    autopct="%1.1f%%",
-    colors=colors,
-    startangle=90,
-    textprops={"fontsize": 10},
-    wedgeprops=dict(width=0.5, edgecolor="white", linewidth=1.5),
-)
-for t in autotexts:
-    t.set_fontweight("bold")
-# Center text with total
-total_orders = sum(sizes)
-ax.text(
-    0, 0, f"{total_orders:,}",
-    ha="center", va="center", fontsize=18, fontweight="bold", color="#262626"
-)
-ax.text(
-    0, -0.15, "total",
-    ha="center", va="center", fontsize=10, color="#8C8C8C"
-)
-ax.set_title("Distribuição de Métodos de Pagamento", fontsize=14, fontweight="bold")
+fig, ax = plt.subplots(figsize=(10, 6))
+colors_pay = ["#2171B5", "#E6550D", "#4DAF4A", "#9467BD", "#8C8C8C"]
+bars = ax.barh(range(len(labels)), sizes, color=colors_pay[:len(labels)], height=0.6)
+ax.set_yticks(range(len(labels)))
+ax.set_yticklabels(labels, fontsize=10)
+ax.set_xlabel("Número de Pedidos")
+ax.invert_yaxis()
+plt.title("Distribuição de Métodos de Pagamento", fontsize=14, fontweight="bold")
+for bar, val in zip(bars, sizes):
+    pct = val / sum(sizes) * 100
+    ax.text(
+        bar.get_width() + 200,
+        bar.get_y() + bar.get_height() / 2,
+        f"{val:,}  ({pct:.1f}%)",
+        va="center",
+        fontsize=10,
+        fontweight="bold",
+    )
 fig.tight_layout()
 plt.savefig(
     "reports/metodos_pagamento.png", dpi=150, bbox_inches="tight", facecolor="white"
@@ -577,15 +663,15 @@ _show_image("reports/parcelamento.png")
 # Esta seção analisa as avaliações dos clientes, seus drivers e riscos de churn.
 
 # %% [markdown]
-# **Gráfico:** Distribuição de Notas de Avaliação — histograma com barras coloridas por sentimento
+# **Gráfico:** Distribuição de Notas de Avaliação — barras com cores por sentimento e linha de referência
 #
 # **Insight:** 57,3% das avaliações são 5 estrelas, mas 11,4% são 1 estrela. NPS ≈ 58.
 
 # %%
-score_dist_clean = score_dist.dropna(subset=["score"])
+score_dist_clean = score_dist.dropna(subset=["score"]).sort_values("score")
 
 score_colors = [
-    "#d62728" if s <= 2 else "#ff7f0e" if s == 3 else "#2ca02c"
+    "#8B0000" if s <= 2 else "#ff7f0e" if s == 3 else "#2ca02c"
     for s in score_dist_clean["score"]
 ]
 fig, ax = plt.subplots(figsize=(10, 6))
@@ -597,9 +683,15 @@ bars = ax.bar(
     linewidth=1.5,
 )
 ax.set_xlabel("Nota de Avaliação")
-ax.set_ylabel("Percentual (%)")
+ax.set_ylabel("Percentual de Avaliações (%)")
 ax.set_xticks([1, 2, 3, 4, 5])
 ax.set_ylim(0, score_dist_clean["pct_of_total"].max() * 1.2)
+
+# Reference line at note 4
+ax.axvline(x=4, color="#2171B5", linestyle="--", linewidth=1.5, alpha=0.8)
+ax.text(4.05, ax.get_ylim()[1] * 0.95, "Nota 4", fontsize=9, color="#2171B5", fontweight="bold")
+
+# Add values on bars
 for bar, val in zip(bars, score_dist_clean["pct_of_total"]):
     ax.text(
         bar.get_x() + bar.get_width() / 2,
@@ -609,7 +701,11 @@ for bar, val in zip(bars, score_dist_clean["pct_of_total"]):
         fontsize=11,
         fontweight="bold",
     )
+
 ax.set_title("Distribuição de Notas de Avaliação", fontsize=14, fontweight="bold")
+# Add legend
+ax.legend(["1-2 = Insatisfeito", "3 = Neutro", "4-5 = Satisfeito", "Referência nota 4"],
+          fontsize=8, loc="upper right")
 fig.tight_layout()
 plt.savefig(
     "reports/distribuicao_scores.png", dpi=150, bbox_inches="tight", facecolor="white"
@@ -618,7 +714,7 @@ plt.close()
 _show_image("reports/distribuicao_scores.png")
 
 # %% [markdown]
-# **Gráfico:** Nota Média por Categoria — barras horizontais (Top 20)
+# **Gráfico:** Nota Média por Categoria — barras horizontais com destaque para top 3 e linha de média
 #
 # **Insight:** CDs & DVDs, moda infantil e livros têm as maiores notas (>4,5). Eletrônicos e móveis têm notas menores.
 
@@ -627,13 +723,28 @@ top20 = cat_review.head(20).copy()
 top20["category_short"] = top20["category"].apply(
     lambda x: x.replace("_", " ").title() if isinstance(x, str) else x
 )
-fig, ax = plt.subplots(figsize=(10, 9))
-bars = ax.barh(range(len(top20)), top20["avg_score"], color=CORES[0])
+# Simplify category names (remove repeated words)
+top20["category_short"] = top20["category_short"].apply(
+    lambda x: " ".join(dict.fromkeys(x.split()))
+)
+
+overall_mean = top20["avg_score"].mean()
+top3 = top20.nlargest(3, "avg_score")
+
+fig, ax = plt.subplots(figsize=(12, 9))
+colors_cat = ["#2171B5" if top20.index.get_loc(idx) in top3.index else "#8C8C8C" for idx in top20.index]
+bars = ax.barh(range(len(top20)), top20["avg_score"], color=colors_cat, height=0.7)
 ax.set_yticks(range(len(top20)))
-ax.set_yticklabels(top20["category_short"])
+ax.set_yticklabels(top20["category_short"], fontsize=9)
 ax.set_xlabel("Nota Média")
 ax.set_xlim(0, 5)
 ax.invert_yaxis()
+
+# Overall mean line
+ax.axvline(x=overall_mean, color="#E6550D", linestyle="--", linewidth=1.5, alpha=0.8)
+ax.text(overall_mean + 0.05, len(top20) / 2, f"Média: {overall_mean:.2f}",
+        fontsize=9, color="#E6550D", fontweight="bold", va="center")
+
 for bar, val in zip(bars, top20["avg_score"]):
     ax.text(
         val + 0.05,
@@ -642,7 +753,9 @@ for bar, val in zip(bars, top20["avg_score"]):
         va="center",
         fontsize=9,
     )
+
 plt.title("Nota Média por Categoria (Top 20)", fontsize=14, fontweight="bold")
+ax.legend(["Top 3 categorias", f"Média geral ({overall_mean:.2f})"], fontsize=9, loc="lower right")
 fig.tight_layout()
 plt.savefig(
     "reports/nota_categoria.png", dpi=150, bbox_inches="tight", facecolor="white"
@@ -651,34 +764,72 @@ plt.close()
 _show_image("reports/nota_categoria.png")
 
 # %% [markdown]
-# **Gráfico:** Satisfação e Avaliações Negativas ao Longo do Tempo — gráfico de linhas duplo
+# **Gráfico:** Satisfação e Avaliações Negativas ao Longo do Tempo — gráfico de linhas duplo com tendência suavizada
 #
 # **Insight:** Uma queda acentuada na satisfação ocorreu no final de 2018 (outubro), coincidindo com um pico de avaliações negativas.
 
 # %%
 fig, ax1 = plt.subplots(figsize=(14, 5))
+
+# Smooth trend line (rolling mean)
+smooth_score = sat_trend["avg_score"].rolling(window=3, min_periods=1).mean()
+ax1.plot(
+    sat_trend["month_key"],
+    smooth_score,
+    "-",
+    color="#2171B5",
+    linewidth=2.5,
+    label="Nota Média (suavizada)",
+    alpha=0.8,
+)
 ax1.plot(
     sat_trend["month_key"],
     sat_trend["avg_score"],
-    "o-",
-    color=CORES[2],
+    "o",
+    color="#2171B5",
     linewidth=2,
-    label="Nota Média",
+    markersize=5,
+    alpha=0.6,
 )
 ax1.set_xlabel("Mês")
-ax1.set_ylabel("Nota Média", color=CORES[2])
-ax1.tick_params(axis="y", labelcolor=CORES[2])
+ax1.set_ylabel("Nota Média (1-5)", color="#2171B5")
+ax1.tick_params(axis="y", labelcolor="#2171B5")
+
 ax2 = ax1.twinx()
 ax2.plot(
     sat_trend["month_key"],
     sat_trend["negative_rate_pct"],
-    "--s",
-    color=CORES[3],
+    "-s",
+    color="#D62728",
     linewidth=2,
-    label="Taxa Negativa",
+    label="Taxa de Reviews Negativos (%)",
+    markersize=5,
 )
-ax2.set_ylabel("Taxa de Reviews Negativos (%)", color=CORES[3])
-ax2.tick_params(axis="y", labelcolor=CORES[3])
+ax2.set_ylabel("Taxa de Reviews Negativos (%)", color="#D62728")
+ax2.tick_params(axis="y", labelcolor="#D62728")
+
+# Highlight Oct/2018 drop
+oct_idx = sat_trend["month_key"].str.contains("2018-10").any()
+oct_mask = sat_trend["month_key"].str.contains("2018-10")
+if oct_mask.any():
+    oct_val = sat_trend.loc[oct_mask, "avg_score"].iloc[0]
+    ax1.annotate(
+        "Queda acentuada (out/2018)",
+        xy=(sat_trend.loc[oct_mask, "month_key"].iloc[0], oct_val),
+        xytext=(0.5, 0.05),
+        textcoords="axes fraction",
+        fontsize=9,
+        color="#D62728",
+        fontweight="bold",
+        arrowprops=dict(arrowstyle="->", color="#D62728"),
+        ha="center",
+    )
+
+# Dual legend
+lines1, labels1 = ax1.get_legend_handles_labels()
+lines2, labels2 = ax2.get_legend_handles_labels()
+ax1.legend(lines1 + lines2, labels1 + labels2, loc="upper right", fontsize=9)
+
 plt.title(
     "Evolução da Satisfação e Taxa de Reviews Negativos", fontsize=14, fontweight="bold"
 )
@@ -724,7 +875,7 @@ _show_image("reports/top_reclamacoes.png")
 # de otimização e crescimento, com recomendações acionáveis para investidores.
 
 # %% [markdown]
-# **Gráfico:** Potencial de Cross-Sell por Categoria — barras horizontais
+# **Gráfico:** Oportunidades de Cross-Sell — barras horizontais com gradiente e linha de corte
 #
 # **Insight:** PCs, utensílios de cozinha e produtos agroindustriais mostram maior potencial de cross-sell.
 
@@ -733,22 +884,42 @@ top15_cross = cross_sell.head(15).copy()
 top15_cross["category_short"] = top15_cross["category"].apply(
     lambda x: x.replace("_", " ").title() if isinstance(x, str) else x
 )
-fig, ax = plt.subplots(figsize=(10, 8))
+
+fig, ax = plt.subplots(figsize=(12, 8))
+scores = top15_cross["revenue_potential_score"].values
+gradient_colors = plt.cm.YlOrRd(1 - scores / scores.max())
 bars = ax.barh(
-    range(len(top15_cross)), top15_cross["revenue_potential_score"], color=CORES[4]
+    range(len(top15_cross)), scores, color=gradient_colors, height=0.7
 )
 ax.set_yticks(range(len(top15_cross)))
-ax.set_yticklabels(top15_cross["category_short"])
-ax.set_xlabel("Score de Potencial de Receita")
+ax.set_yticklabels(top15_cross["category_short"], fontsize=9)
+ax.set_xlabel("Índice de Oportunidade (0-2)")
 ax.invert_yaxis()
-plt.title("Oportunidades de Cross-Sell por Categoria", fontsize=14, fontweight="bold")
+
+# Cutoff line
+cutoff = scores.mean()
+ax.axvline(x=cutoff, color="#D62728", linestyle="--", linewidth=1.5, alpha=0.8)
+ax.text(cutoff + 0.05, len(top15_cross) / 2, f"Média: {cutoff:.2f}",
+        fontsize=9, color="#D62728", fontweight="bold", va="center")
+
+for bar, val in zip(bars, scores):
+    ax.text(
+        bar.get_width() + 0.05,
+        bar.get_y() + bar.get_height() / 2,
+        f"{val:.2f}",
+        va="center",
+        fontsize=9,
+        fontweight="bold",
+    )
+
+plt.title("Oportunidades de Cross-Sell: Categorias com maior potencial", fontsize=14, fontweight="bold")
 fig.tight_layout()
 plt.savefig("reports/cross_sell.png", dpi=150, bbox_inches="tight", facecolor="white")
 plt.close()
 _show_image("reports/cross_sell.png")
 
 # %% [markdown]
-# **Gráfico:** Tiers de Vendedores — gráfico de barras
+# **Gráfico:** Tiers de Vendedores — gráfico de barras com anotação e legenda
 #
 # **Insight:** 41,7% dos vendedores são Platina (alto NPS + entrega rápida), 44,2% Ouro.
 
@@ -779,7 +950,7 @@ bars = ax.bar(
     linewidth=1.5,
 )
 ax.set_ylabel("Número de Vendedores")
-ax.set_title("Distribuição de Vendedores por Tier", fontsize=14, fontweight="bold")
+ax.set_title("Vendedores Platina e Ouro dominam o marketplace", fontsize=14, fontweight="bold")
 
 # Add values on bars
 for bar, val in zip(bars, tier_counts["count"]):
@@ -793,25 +964,52 @@ for bar, val in zip(bars, tier_counts["count"]):
         fontweight="bold",
     )
 
+# Add annotation
+platinum_gold = tier_counts.loc[tier_counts["tier"].isin(["Platinum", "Gold"]), "count"].sum()
+total = tier_counts["count"].sum()
+pct_pg = platinum_gold / total * 100
+ax.annotate(
+    f"{pct_pg:.1f}% dos vendedores são Platinum ou Gold",
+    xy=(0.5, 0.95),
+    xycoords="axes fraction",
+    fontsize=10,
+    fontweight="bold",
+    ha="center",
+    va="top",
+    bbox=dict(boxstyle="round,pad=0.5", facecolor="#F2F2F2", edgecolor="#CCCCCC"),
+)
+
+# Add legend
+ax.legend(["Platinum = NPS alto + entrega rápida",
+           "Gold = bom desempenho",
+           "Silver = médio",
+           "Bronze = baixo"],
+          fontsize=8, loc="upper right")
 fig.tight_layout()
 plt.savefig("reports/sellers_tier.png", dpi=150, bbox_inches="tight", facecolor="white")
 plt.close()
 _show_image("reports/sellers_tier.png")
 
 # %% [markdown]
-# **Gráfico:** Top 10 Rotas com Maior Atraso — barras horizontais
+# **Gráfico:** Top 10 Rotas com Maior Atraso — barras horizontais filtradas (≥50 pedidos)
 #
-# **Insight:** CE → AM, AM → AL e AM → MA excedem 70% de taxa de atraso. Estas são gargalos logísticos críticos.
+# **Insight:** CE → AM, AM → AL e MA → AL excedem 70% de taxa de atraso. Estas são gargalos logísticos críticos.
 
 # %%
-top10_routes = freight_routes.nlargest(10, "delay_rate_pct").head(10).copy()
-top10_routes["route_display"] = top10_routes["route"].str.replace(" → ", " → ")
+# Filter routes with minimum order count to avoid bias from small samples
+filtered_routes = freight_routes[freight_routes["order_count"] >= 50].copy()
+top10_routes = filtered_routes.nlargest(10, "delay_rate_pct").head(10).copy()
+top10_routes["route_display"] = top10_routes["route"]
+
+# Color based on delay rate
+route_colors = ["#E6550D" if r > 70 else "#F1C40F" if r > 50 else "#F39C12" for r in top10_routes["delay_rate_pct"]]
+
 fig, ax = plt.subplots(figsize=(12, 6))
-bars = ax.barh(range(len(top10_routes)), top10_routes["delay_rate_pct"], color=CORES[3])
+bars = ax.barh(range(len(top10_routes)), top10_routes["delay_rate_pct"], color=route_colors, height=0.7)
 ax.set_yticks(range(len(top10_routes)))
-ax.set_yticklabels(top10_routes["route_display"])
+ax.set_yticklabels(top10_routes["route_display"], fontsize=9)
 ax.set_xlabel("Taxa de Atraso (%)")
-ax.set_title("Top 10 Rotas com Maior Taxa de Atraso", fontsize=14, fontweight="bold")
+ax.set_title("Top 10 Rotas com Maior Taxa de Atraso (≥50 pedidos)", fontsize=14, fontweight="bold")
 for bar, val in zip(bars, top10_routes["delay_rate_pct"]):
     ax.text(
         bar.get_width() + 0.2,
@@ -819,6 +1017,7 @@ for bar, val in zip(bars, top10_routes["delay_rate_pct"]):
         f"{val:.1f}%",
         va="center",
         fontsize=9,
+        fontweight="bold",
     )
 ax.invert_yaxis()
 fig.tight_layout()
@@ -914,22 +1113,22 @@ if __name__ == "__main__":
     print()
     print("Arquivos gerados:")
     print("  reports/metrics_key.png          — Dashboard de métricas-chave")
-    print("  reports/evolucao_mensal.png      — Evolução de pedidos e receita")
-    print("  reports/receita_categoria.png    — Receita por categoria (Top 15)")
-    print("  reports/mapa_receita.png         — Mapa de calor de receita por estado")
+    print("  reports/evolucao_mensal.png      — Evolução de pedidos e receita (pico destacado)")
+    print("  reports/receita_categoria.png    — Receita por categoria (Top 15, gradiente)")
+    print("  reports/mapa_receita.png         — Mapa de calor de receita (UF labels, top 3)")
     print("  reports/lead_time_etapas.png     — Lead time por etapa")
-    print("  reports/correlacao_atraso_review.png — Atraso vs avaliação")
-    print("  reports/nota_por_entrega.png     — Nota por estimativa de entrega")
-    print("  reports/top10_atraso.png         — Mapa de calor de taxa de atraso")
-    print("  reports/metodos_pagamento.png    — Distribuição de pagamentos (donut)")
+    print("  reports/correlacao_atraso_review.png — Bolhas + tendência (eixo >= 0)")
+    print("  reports/nota_por_entrega.png     — Nota por faixa de entrega (com referência 4,5)")
+    print("  reports/top10_atraso.png         — Mapa de calor de atraso (RdBu_r, top 3)")
+    print("  reports/metodos_pagamento.png    — Distribuição de pagamentos (barras)")
     print("  reports/parcelamento.png         — Parcelas por método")
-    print("  reports/distribuicao_scores.png  — Distribuição de notas")
-    print("  reports/nota_categoria.png       — Nota por categoria (Top 20)")
-    print("  reports/evolucao_satisfacao.png  — Satisfação ao longo do tempo")
+    print("  reports/distribuicao_scores.png  — Distribuição de notas (com legenda)")
+    print("  reports/nota_categoria.png       — Nota por categoria (top 3 destacados)")
+    print("  reports/evolucao_satisfacao.png  — Satisfação (tendência suavizada)")
     print("  reports/top_reclamacoes.png      — Principais reclamações")
-    print("  reports/cross_sell.png           — Oportunidades de cross-sell")
-    print("  reports/sellers_tier.png         — Tiers de vendedores")
-    print("  reports/rotas_criticas.png       — Rotas com maior atraso")
+    print("  reports/cross_sell.png           — Cross-sell (gradiente + corte)")
+    print("  reports/sellers_tier.png         — Tiers (anotação + legenda)")
+    print("  reports/rotas_criticas.png       — Rotas críticas (≥50 pedidos)")
     print("  reports/recomendacoes.png        — Recomendações executivas")
     print()
     print("=" * 60)
