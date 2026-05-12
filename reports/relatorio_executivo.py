@@ -1,3 +1,8 @@
+# This file is the source of truth for the executive report.
+# Convert to notebook: python reports/convert_py_to_nb.py
+# Run as script: python reports/relatorio_executivo.py
+# Cell markers: # %% [markdown] = markdown cell, # %% = code cell
+#
 # %% [markdown]
 # # RELATÓRIO EXECUTIVO — PERFORMANCE & OPORTUNIDADES DE CRESCIMENTO
 # ## Olist E-commerce Dataset
@@ -464,11 +469,7 @@ display(Image(filename="reports/top10_atraso.png"))
 # **Insight:** Tempo estimado de entrega >50 dias correlaciona-se com notas de avaliação <2,5. Entregas rápidas (<10 dias) consistentemente atingem 4,5–5,0.
 
 # %%
-**Gráfico:** Métodos de Pagamento — gráfico de barras
-
-**Insight:** Cartão de crédito domina (75,2%), seguido por boleto (19,5%).
-
-# %% [markdown]
+# Payment method bar chart (from corrupted notebook cell - was markdown with code)
 pay_top = pay_dist.head(5)
 
 fig, ax = plt.subplots(figsize=(10, 6))
@@ -941,77 +942,6 @@ for i in range(1, len(rec_df) + 1):
 plt.title("Recomendações Executivas", fontsize=14, fontweight="bold", pad=20)
 fig.text(0.5, 0.02, "Recomendações baseadas nas análises de logística, vendedores, retenção, cross-sell e precificação.",
          ha="center", fontsize=8, style="italic", color="#888")
-fig.tight_layout()
-plt.savefig("reports/recomendacoes.png", dpi=150, bbox_inches="tight", facecolor="white")
-plt.close()
-display(Image(filename="reports/recomendacoes.png"))
-
-# %% [markdown]
-recs = [
-    {
-        "Área": "Logística",
-        "Recomendação": "Priorizar rotas CE → AM, AM → AL, MA → AL. Considerar armazéns regionais ou parcerias com transportadoras.",
-    },
-    {
-        "Área": "Vendedores",
-        "Recomendação": "Incentivar transição Ouro → Platina através de recompensas de entrega mais rápida.",
-    },
-    {
-        "Área": "Retenção de Clientes",
-        "Recomendação": "Implementar programa de fidelidade (pontos, descontos para segunda compra). Taxa atual de 0% é insustentável.",
-    },
-    {
-        "Área": "Cross-Sell",
-        "Recomendação": "Combinar PCs + monitores, utensílios de cozinha + acessórios. Alvo: clientes de Beleza & Saúde com acessórios de cuidados pessoais.",
-    },
-    {
-        "Área": "Precificação",
-        "Recomendação": "Categorias premium (alta nota, alto preço) mantêm precificação; categorias competitivas (baixa nota, alto atraso) revisam logística primeiro.",
-    },
-]
-
-rec_df = pd.DataFrame(recs)
-
-fig, ax = plt.subplots(figsize=(16, 4))
-ax.axis("off")
-
-table = ax.table(
-    cellText=rec_df.values,
-    colLabels=rec_df.columns,
-    cellLoc="left",
-    loc="center",
-    colWidths=[0.18, 0.82],
-)
-table.auto_set_font_size(False)
-table.set_fontsize(11)
-table.scale(1, 2.5)
-
-# Header row: red background, white text
-for j in range(2):
-    cell = table[(0, j)]
-    cell.set_facecolor("#F23064")
-    cell.set_text_props(color="white", weight="bold", fontsize=12)
-    cell.set_edgecolor("#F23064")
-    cell.set_linewidth(1.0)
-
-# Data rows
-for i in range(1, len(rec_df) + 1):
-    bg = "#ffffff" if i % 2 == 1 else "#f8f9fa"
-    for j in range(2):
-        cell = table[(i, j)]
-        cell.set_facecolor(bg)
-        cell.set_text_props(fontsize=11)
-        cell.set_edgecolor("#e0e0e0")
-        cell.set_linewidth(0.8)
-
-    # Área column (j==0): dark background, white bold text
-    area_cell = table[(i, 0)]
-    area_cell.set_facecolor("#1a1a2e")
-    area_cell.set_text_props(color="white", weight="bold", fontsize=11)
-
-# No title here - already in markdown above
-fig.text(0.5, 0.02, "Recomendações baseadas nas análises de logística, vendedores, retenção, cross-sell e precificação.",
-         ha="center", fontsize=9, style="italic", color="#888")
 fig.tight_layout()
 plt.savefig("reports/recomendacoes.png", dpi=150, bbox_inches="tight", facecolor="white")
 plt.close()
