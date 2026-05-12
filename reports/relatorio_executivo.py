@@ -314,19 +314,61 @@ plt.close()
 _show_image("reports/receita_categoria.png")
 
 # %% [markdown]
-# **Gráfico:** Receita por Estado — mapa coroplético do Brasil usando shapefile
+# **Gráfico:** Mapa de calor de Receita por Estado — interpolação IDW sobre geometria dos estados
 #
-# **Insight:** São Paulo (SP) sozinho responde por ~30% da receita, seguido por Minas Gerais (MG) e Rio de Janeiro (RJ).
+# **Insight:** São Paulo (SP) sozinho responde por ~30% da receita, seguido por Minas Gerais (MG) e Rio de Janeiro (RJ). O mapa de calor revela clusters regionais de concentração de receita.
 
 # %%
-state_map = state_rev.merge(shapefile, left_on="uf", right_on="UF", how="right")
+# ============================================
+# HEATMAP DE RECEITA POR ESTADO (com geometria dos estados)
+# ============================================
+# Usa interpolação por distância inversa (IDW) sobre os centroides dos estados
+# para criar um mapa de calor contínuo da receita por região do Brasil.
+
+from scipy.spatial import KDTree
+
+gdf = shapefile.copy()
+gdf = gdf.to_crs("EPSG:4326")
+gdf["centroid"] = gdf.geometry.centroid
+gdf["lon"] = gdf.centroid.x
+gdf["lat"] = gdf.centroid.y
+
+# Merge revenue data
+gdf_rev = gdf.merge(state_rev, left_on="UF", right_on="uf", how="left")
+gdf_rev["revenue"] = gdf_rev["revenue"].fillna(0)
+
+# Create grid for heatmap
+lat_min, lat_max = -33.7, 5.3
+lon_min, lon_max = -73.9, -34.8
+grid_lat = np.linspace(lat_min, lat_max, 150)
+grid_lon = np.linspace(lon_min, lon_max, 150)
+grid_lon, grid_lat = np.meshgrid(grid_lon, grid_lat)
+
+# IDW interpolation
+coords = np.column_stack((gdf_rev["lon"], gdf_rev["lat"]))
+values = gdf_rev["revenue"].values / 1e6  # convert to millions
+kdt = KDTree(coords)
+
+def idw_interp(x, y, power=2):
+    dist, idx = kdt.query(np.column_stack((x.ravel(), y.ravel())))
+    weights = 1.0 / (dist ** power + 1e-10)
+    weighted_values = np.sum(weights * values[idx], axis=1) / np.sum(weights, axis=1)
+    return weighted_values.reshape(x.shape)
+
+grid_values = idw_interp(grid_lon, grid_lat)
 
 fig, ax = plt.subplots(figsize=(14, 10))
-state_map.plot(column="revenue", cmap="Blues", linewidth=0.8, ax=ax, legend=True)
-plt.title("Receita Total por Estado (UF)", fontsize=14, fontweight="bold")
+heatmap = ax.contourf(grid_lon, grid_lat, grid_values, levels=20, cmap="YlOrRd", alpha=0.7)
+gdf.boundary.plot(ax=ax, color="black", linewidth=0.5)
+gdf_rev.plot(column="revenue", ax=ax, edgecolor="black", linewidth=0.5, zorder=5)
+cbar = plt.colorbar(heatmap, ax=ax, label="Receita (Milhões R$)")
+plt.title("Mapa de Calor de Receita por Estado (Brasil)", fontsize=14, fontweight="bold")
+ax.set_xlim(lon_min, lon_max)
+ax.set_ylim(lat_min, lat_max)
 ax.set_axis_off()
 fig.tight_layout()
 plt.savefig("reports/mapa_receita.png", dpi=150, bbox_inches="tight", facecolor="white")
+plt.close()
 _show_image("reports/mapa_receita.png")
 
 # %% [markdown]
@@ -452,35 +494,44 @@ plt.close()
 _show_image("reports/nota_por_entrega.png")
 
 # %% [markdown]
-# **Gráfico:** Top 10 Estados com Maior Taxa de Atraso — barras horizontais
+# **Gráfico:** Mapa de calor de Taxa de Atraso por Estado — interpolação IDW sobre geometria dos estados
 #
-# **Insight:** Alagoas (AL) tem a maior taxa de atraso (24,9%). MA, SE, CE e PI também superam 15%.
+# **Insight:** Alagoas (AL) tem a maior taxa de atraso (24,9%). MA, SE, CE e PI também superam 15%. O mapa revela clusters regionais de atraso no Nordeste.
 
 # %%
-top10_worst = sla_state.head(10).copy()
+# ============================================
+# HEATMAP DE TAXA DE ATRASO POR ESTADO
+# ============================================
+# Mapa de calor usando geometria dos estados para visualização contínua
+# da taxa de atraso por região do Brasil.
 
-fig, ax = plt.subplots(figsize=(12, 5))
-bars = ax.barh(
-    top10_worst["uf"],
-    top10_worst["delay_rate_pct"],
-    color=["#E74C3C" if r > 20 else "#F39C12" for r in top10_worst["delay_rate_pct"]],
-    edgecolor="white",
-    linewidth=1.5,
-)
-ax.set_xlabel("Taxa de Atraso (%)")
-ax.set_title("Top 10 Estados com Maior Taxa de Atraso", fontsize=14, fontweight="bold")
+gdf_delay = gdf.copy()
+gdf_delay = gdf_delay.merge(sla_state, left_on="UF", right_on="uf", how="left")
+gdf_delay["delay_rate_pct"] = gdf_delay["delay_rate_pct"].fillna(0)
 
-# Add values on bars
-for bar, val in zip(bars, top10_worst["delay_rate_pct"]):
-    ax.text(
-        bar.get_width() + 0.3,
-        bar.get_y() + bar.get_height() / 2,
-        f"{val:.1f}%",
-        va="center",
-        fontsize=10,
-        fontweight="bold",
-    )
+# Create grid for heatmap
+lat_min, lat_max = -33.7, 5.3
+lon_min, lon_max = -73.9, -34.8
+grid_lat = np.linspace(lat_min, lat_max, 150)
+grid_lon = np.linspace(lon_min, lon_max, 150)
+grid_lon, grid_lat = np.meshgrid(grid_lon, grid_lat)
 
+# IDW interpolation
+coords = np.column_stack((gdf_delay["lon"], gdf_delay["lat"]))
+values = gdf_delay["delay_rate_pct"].values
+kdt = KDTree(coords)
+
+grid_values_delay = idw_interp(grid_lon, grid_lat)
+
+fig, ax = plt.subplots(figsize=(14, 10))
+heatmap = ax.contourf(grid_lon, grid_lat, grid_values_delay, levels=20, cmap="RdYlGn_r", alpha=0.7)
+gdf_delay.boundary.plot(ax=ax, color="black", linewidth=0.5)
+gdf_delay.plot(column="delay_rate_pct", ax=ax, edgecolor="black", linewidth=0.5, zorder=5)
+cbar = plt.colorbar(heatmap, ax=ax, label="Taxa de Atraso (%)")
+plt.title("Mapa de Calor de Taxa de Atraso por Estado (Brasil)", fontsize=14, fontweight="bold")
+ax.set_xlim(lon_min, lon_max)
+ax.set_ylim(lat_min, lat_max)
+ax.set_axis_off()
 fig.tight_layout()
 plt.savefig("reports/top10_atraso.png", dpi=150, bbox_inches="tight", facecolor="white")
 plt.close()
@@ -490,86 +541,6 @@ _show_image("reports/top10_atraso.png")
 # **Gráfico:** Tempo de Entrega vs Nota de Avaliação — gráfico de bolhas com taxa de atraso como cor
 #
 # **Insight:** Tempo estimado de entrega >50 dias correlaciona-se com notas de avaliação <2,5. Entregas rápidas (<10 dias) consistentemente atingem 4,5–5,0.
-
-# %%
-# Payment method bar chart (from corrupted notebook cell - was markdown with code)
-pay_top = pay_dist.head(5)
-
-fig, ax = plt.subplots(figsize=(10, 6))
-bars = ax.bar(
-    pay_top["payment_type"].str.replace("_", " ").str.title(),
-    pay_top["order_count"],
-    color=["#2ECC71", "#3498DB", "#E67E22", "#9B59B6", "#95A5A6"][:len(pay_top)],
-    edgecolor="white",
-    linewidth=1.5,
-)
-ax.set_ylabel("Número de Pedidos")
-ax.set_title("Distribuição de Métodos de Pagamento", fontsize=14, fontweight="bold")
-
-# Add values on bars
-for bar, val in zip(bars, pay_top["order_count"]):
-    ax.text(
-        bar.get_x() + bar.get_width() / 2,
-        bar.get_height() + 500,
-        f"{val:,}",
-        ha="center",
-        fontsize=10,
-        fontweight="bold",
-    )
-
-fig.tight_layout()
-plt.savefig(
-    "reports/metodos_pagamento.png", dpi=150, bbox_inches="tight", facecolor="white"
-)
-plt.close()
-_show_image("reports/metodos_pagamento.png")
-
-# %%
-top10_worst = sla_state.head(10).copy()
-
-fig, ax = plt.subplots(figsize=(12, 4))
-ax.axis("off")
-
-table = ax.table(
-    cellText=[
-        [uf, f"{rate:.1f}%", f"{lead:.1f} dias", f"{score:.2f}"]
-        for uf, rate, lead, score in zip(
-            top10_worst["uf"],
-            top10_worst["delay_rate_pct"],
-            top10_worst["avg_total_lead_time"],
-            top10_worst["avg_review_score"],
-        )
-    ],
-    colLabels=["UF", "Taxa de Atraso (%)", "Lead Time (dias)", "Nota Média"],
-    cellLoc="center",
-    loc="center",
-    colWidths=[0.10, 0.30, 0.30, 0.30],
-)
-table.auto_set_font_size(False)
-table.set_fontsize(9)
-table.scale(1, 2.5)
-
-# Header styling
-for j in range(4):
-    cell = table[(0, j)]
-    cell.set_facecolor("#F23064")
-    cell.set_text_props(color="white", weight="bold", fontsize=10)
-
-# Data rows styling
-for i in range(1, 11):
-    bg = "#f8f8f8" if i % 2 == 0 else "#ffffff"
-    for j in range(4):
-        cell = table[(i, j)]
-        cell.set_facecolor(bg)
-        cell.set_text_props(fontsize=9)
-        cell.set_edgecolor("#e0e0e0")
-        cell.set_linewidth(0.5)
-
-plt.title("Top 10 Estados com Maior Taxa de Atraso", fontsize=14, fontweight="bold", pad=15)
-fig.tight_layout()
-plt.savefig("reports/top10_atraso.png", dpi=150, bbox_inches="tight", facecolor="white")
-plt.close()
-_show_image("reports/top10_atraso.png")
 
 # %% [markdown]
 # ---
@@ -600,9 +571,20 @@ wedges, texts, autotexts = ax.pie(
     colors=colors,
     startangle=90,
     textprops={"fontsize": 10},
+    wedgeprops=dict(width=0.5, edgecolor="white", linewidth=1.5),
 )
 for t in autotexts:
     t.set_fontweight("bold")
+# Center text with total
+total_orders = sum(sizes)
+ax.text(
+    0, 0, f"{total_orders:,}",
+    ha="center", va="center", fontsize=18, fontweight="bold", color="#262626"
+)
+ax.text(
+    0, -0.15, "total",
+    ha="center", va="center", fontsize=10, color="#8C8C8C"
+)
 ax.set_title("Distribuição de Métodos de Pagamento", fontsize=14, fontweight="bold")
 fig.tight_layout()
 plt.savefig(
@@ -759,7 +741,7 @@ _show_image("reports/evolucao_satisfacao.png")
 # %% [markdown]
 # **Gráfico:** Principais Títulos de Avaliações Negativas — barras horizontais
 #
-# **Insight:** "Não recomendo" e "Ruim" aparecem frequentemente em avaliações negativas. "Não recebi o produto" e "Produto errado" indicam problemas logísticos e de fulfillment.
+# **Insight:** Títulos como "Não recomendo", "Ruim" e "Produto errado" aparecem com maior frequência. O "avg_score" médio confirma que estas são avaliações predominantemente negativas (nota média baixa).
 
 # %%
 top15_comp = complaints.head(15).copy()
@@ -936,7 +918,7 @@ table = ax.table(
     colWidths=[0.18, 0.82],
 )
 table.auto_set_font_size(False)
-table.set_fontsize(10)
+table.set_fontsize(11)
 table.scale(1, 2.8)
 
 # Header row: red background, white text
@@ -953,18 +935,18 @@ for i in range(1, len(rec_df) + 1):
     for j in range(2):
         cell = table[(i, j)]
         cell.set_facecolor(bg)
-        cell.set_text_props(fontsize=10)
+        cell.set_text_props(fontsize=11)
         cell.set_edgecolor("#e0e0e0")
         cell.set_linewidth(0.8)
 
     # Área column (j==0): dark background, white bold text
     area_cell = table[(i, 0)]
     area_cell.set_facecolor("#1a1a2e")
-    area_cell.set_text_props(color="white", weight="bold", fontsize=10)
+    area_cell.set_text_props(color="white", weight="bold", fontsize=11)
 
-plt.title("Recomendações Executivas", fontsize=14, fontweight="bold", pad=20)
-fig.text(0.5, 0.02, "Recomendações baseadas nas análises de logística, vendedores, retenção, cross-sell e precificação.",
-         ha="center", fontsize=8, style="italic", color="#888")
+# No title here - already in markdown above
+fig.text(0.5, 0.01, "Recomendações baseadas nas análises de logística, vendedores, retenção, cross-sell e precificação.",
+         ha="center", fontsize=9, style="italic", color="#888")
 fig.tight_layout()
 plt.savefig("reports/recomendacoes.png", dpi=150, bbox_inches="tight", facecolor="white")
 plt.close()
@@ -982,12 +964,12 @@ if __name__ == "__main__":
     print("  reports/metrics_key.png          — Dashboard de métricas-chave")
     print("  reports/evolucao_mensal.png      — Evolução de pedidos e receita")
     print("  reports/receita_categoria.png    — Receita por categoria (Top 15)")
-    print("  reports/mapa_receita.png         — Receita por estado (coroplético)")
+    print("  reports/mapa_receita.png         — Mapa de calor de receita por estado")
     print("  reports/lead_time_etapas.png     — Lead time por etapa")
     print("  reports/correlacao_atraso_review.png — Atraso vs avaliação")
     print("  reports/nota_por_entrega.png     — Nota por estimativa de entrega")
-    print("  reports/top10_atraso.png         — Top 10 estados com atraso")
-    print("  reports/metodos_pagamento.png    — Distribuição de pagamentos")
+    print("  reports/top10_atraso.png         — Mapa de calor de taxa de atraso")
+    print("  reports/metodos_pagamento.png    — Distribuição de pagamentos (donut)")
     print("  reports/parcelamento.png         — Parcelas por método")
     print("  reports/distribuicao_scores.png  — Distribuição de notas")
     print("  reports/nota_categoria.png       — Nota por categoria (Top 20)")
