@@ -71,7 +71,7 @@ echo ""
 echo "=== Executando notebook ==="
 
 run_notebook() {
-    uv run python << 'PYEOF'
+    PYTHONWARNINGS=ignore uv run python << 'PYEOF'
 import nbformat
 from nbconvert.preprocessors import ExecutePreprocessor
 
