@@ -349,10 +349,12 @@ coords = np.column_stack((gdf_rev["lon"], gdf_rev["lat"]))
 values = gdf_rev["revenue"].values / 1e6  # convert to millions
 kdt = KDTree(coords)
 
-def idw_interp(x, y, power=2):
-    dist, idx = kdt.query(np.column_stack((x.ravel(), y.ravel())))
+def idw_interp(x, y, power=2, k=5):
+    flat_x, flat_y = x.ravel(), y.ravel()
+    dist, idx = kdt.query(np.column_stack((flat_x, flat_y)), k=k)
     weights = 1.0 / (dist ** power + 1e-10)
-    weighted_values = np.sum(weights * values[idx], axis=1) / np.sum(weights, axis=1)
+    indexed = values[idx]  # 2D: (n_points, k)
+    weighted_values = np.sum(weights * indexed, axis=1) / np.sum(weights, axis=1)
     return weighted_values.reshape(x.shape)
 
 grid_values = idw_interp(grid_lon, grid_lat)
