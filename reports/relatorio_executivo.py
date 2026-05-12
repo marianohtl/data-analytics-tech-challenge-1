@@ -320,50 +320,32 @@ _show_image("reports/receita_categoria.png")
 
 # %%
 # ============================================
-# HEATMAP DE RECEITA POR ESTADO (com geometria dos estados)
+# MAPA DE CALOR DE RECEITA POR ESTADO
 # ============================================
-# Usa interpolação por distância inversa (IDW) sobre os centroides dos estados
-# para criar um mapa de calor contínuo da receita por região do Brasil.
-
-from scipy.spatial import KDTree
+# Mapa coroplético usando a geometria dos estados (BrasilUFPolygon.shp)
+# com sobreposição de contorno suave para visualização contínua.
 
 gdf = shapefile.copy()
 gdf = gdf.to_crs("EPSG:4326")
-gdf["centroid"] = gdf.geometry.centroid
-gdf["lon"] = gdf.centroid.x
-gdf["lat"] = gdf.centroid.y
 
 # Merge revenue data
 gdf_rev = gdf.merge(state_rev, left_on="UF", right_on="uf", how="left")
 gdf_rev["revenue"] = gdf_rev["revenue"].fillna(0)
 
-# Create grid for heatmap
+fig, ax = plt.subplots(figsize=(14, 10))
+gdf_rev.plot(column="revenue", cmap="YlOrRd", linewidth=0.8, ax=ax, edgecolor="black", legend=True, legend_kwds={"label": "Receita (R$)"})
+# Add smooth contour overlay using state centroids
+from scipy.interpolate import griddata
+centroids = gdf_rev.geometry.centroid
+coords = np.column_stack((centroids.x, centroids.y))
+values = gdf_rev["revenue"].values / 1e6
 lat_min, lat_max = -33.7, 5.3
 lon_min, lon_max = -73.9, -34.8
-grid_lat = np.linspace(lat_min, lat_max, 150)
-grid_lon = np.linspace(lon_min, lon_max, 150)
+grid_lat = np.linspace(lat_min, lat_max, 200)
+grid_lon = np.linspace(lon_min, lon_max, 200)
 grid_lon, grid_lat = np.meshgrid(grid_lon, grid_lat)
-
-# IDW interpolation
-coords = np.column_stack((gdf_rev["lon"], gdf_rev["lat"]))
-values = gdf_rev["revenue"].values / 1e6  # convert to millions
-kdt = KDTree(coords)
-
-def idw_interp(x, y, power=2, k=5):
-    flat_x, flat_y = x.ravel(), y.ravel()
-    dist, idx = kdt.query(np.column_stack((flat_x, flat_y)), k=k)
-    weights = 1.0 / (dist ** power + 1e-10)
-    indexed = values[idx]  # 2D: (n_points, k)
-    weighted_values = np.sum(weights * indexed, axis=1) / np.sum(weights, axis=1)
-    return weighted_values.reshape(x.shape)
-
-grid_values = idw_interp(grid_lon, grid_lat)
-
-fig, ax = plt.subplots(figsize=(14, 10))
-heatmap = ax.contourf(grid_lon, grid_lat, grid_values, levels=20, cmap="YlOrRd", alpha=0.7)
-gdf.boundary.plot(ax=ax, color="black", linewidth=0.5)
-gdf_rev.plot(column="revenue", ax=ax, edgecolor="black", linewidth=0.5, zorder=5)
-cbar = plt.colorbar(heatmap, ax=ax, label="Receita (Milhões R$)")
+grid_values = griddata(coords, values, (grid_lon, grid_lat), method="cubic")
+contour = ax.contourf(grid_lon, grid_lat, grid_values, levels=15, cmap="YlOrRd", alpha=0.4)
 plt.title("Mapa de Calor de Receita por Estado (Brasil)", fontsize=14, fontweight="bold")
 ax.set_xlim(lon_min, lon_max)
 ax.set_ylim(lat_min, lat_max)
@@ -502,34 +484,29 @@ _show_image("reports/nota_por_entrega.png")
 
 # %%
 # ============================================
-# HEATMAP DE TAXA DE ATRASO POR ESTADO
+# MAPA DE CALOR DE TAXA DE ATRASO POR ESTADO
 # ============================================
-# Mapa de calor usando geometria dos estados para visualização contínua
-# da taxa de atraso por região do Brasil.
+# Mapa coroplético usando a geometria dos estados (BrasilUFPolygon.shp)
+# com sobreposição de contorno suave para visualização contínua.
 
-gdf_delay = gdf.copy()
+gdf_delay = shapefile.copy()
+gdf_delay = gdf_delay.to_crs("EPSG:4326")
 gdf_delay = gdf_delay.merge(sla_state, left_on="UF", right_on="uf", how="left")
 gdf_delay["delay_rate_pct"] = gdf_delay["delay_rate_pct"].fillna(0)
 
-# Create grid for heatmap
+fig, ax = plt.subplots(figsize=(14, 10))
+gdf_delay.plot(column="delay_rate_pct", cmap="RdYlGn_r", linewidth=0.8, ax=ax, edgecolor="black", legend=True, legend_kwds={"label": "Taxa de Atraso (%)"})
+# Add smooth contour overlay using state centroids
+centroids = gdf_delay.geometry.centroid
+coords = np.column_stack((centroids.x, centroids.y))
+values = gdf_delay["delay_rate_pct"].values
 lat_min, lat_max = -33.7, 5.3
 lon_min, lon_max = -73.9, -34.8
-grid_lat = np.linspace(lat_min, lat_max, 150)
-grid_lon = np.linspace(lon_min, lon_max, 150)
+grid_lat = np.linspace(lat_min, lat_max, 200)
+grid_lon = np.linspace(lon_min, lon_max, 200)
 grid_lon, grid_lat = np.meshgrid(grid_lon, grid_lat)
-
-# IDW interpolation
-coords = np.column_stack((gdf_delay["lon"], gdf_delay["lat"]))
-values = gdf_delay["delay_rate_pct"].values
-kdt = KDTree(coords)
-
-grid_values_delay = idw_interp(grid_lon, grid_lat)
-
-fig, ax = plt.subplots(figsize=(14, 10))
-heatmap = ax.contourf(grid_lon, grid_lat, grid_values_delay, levels=20, cmap="RdYlGn_r", alpha=0.7)
-gdf_delay.boundary.plot(ax=ax, color="black", linewidth=0.5)
-gdf_delay.plot(column="delay_rate_pct", ax=ax, edgecolor="black", linewidth=0.5, zorder=5)
-cbar = plt.colorbar(heatmap, ax=ax, label="Taxa de Atraso (%)")
+grid_values_delay = griddata(coords, values, (grid_lon, grid_lat), method="cubic")
+contour = ax.contourf(grid_lon, grid_lat, grid_values_delay, levels=15, cmap="RdYlGn_r", alpha=0.4)
 plt.title("Mapa de Calor de Taxa de Atraso por Estado (Brasil)", fontsize=14, fontweight="bold")
 ax.set_xlim(lon_min, lon_max)
 ax.set_ylim(lat_min, lat_max)
