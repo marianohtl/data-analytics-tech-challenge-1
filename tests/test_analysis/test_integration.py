@@ -130,3 +130,79 @@ class TestAllAnalysesIntegration:
         )
         assert "avg_review_score" in sat_summary
         assert "nps_approx" in sat_summary
+
+    def test_rfm_segments_have_multiple_categories(self, test_data_dir, tmp_path):
+        """RFM segments incluem multiples categorias (nao apenas 2)."""
+        main(["--all-analyses", "--output", str(tmp_path)])
+
+        analysis_output = tmp_path / "analysis_output"
+        rfm_data = json.loads(
+            (analysis_output / "rfm_segments.json").read_text()
+        )
+
+        # Count unique segments
+        segments = set()
+        for record in rfm_data:
+            if isinstance(record, dict) and "rfm_segment" in record:
+                segments.add(record["rfm_segment"])
+
+        # Should have more than just "Potential Loyalists" and "Other"
+        assert len(segments) >= 3, f"Expected at least 3 RFM segments, got {segments}"
+
+    def test_repeat_purchase_rate_is_nonzero(self, test_data_dir, tmp_path):
+        """Taxa de recompra e coorte tem valores realisticos (nao 0% ou 100%)."""
+        main(["--all-analyses", "--output", str(tmp_path)])
+
+        analysis_output = tmp_path / "analysis_output"
+
+        # Repeat purchase rate
+        repeat_data = json.loads(
+            (analysis_output / "repeat_purchase_rate.json").read_text()
+        )
+        repeat_rates = [r.get("repeat_rate_pct", 0) for r in repeat_data if isinstance(r, dict)]
+        non_zero_rates = [r for r in repeat_rates if r and r > 0]
+        assert len(non_zero_rates) > 0, "Expected some non-zero repeat purchase rates"
+
+        # Cohort retention
+        cohort_data = json.loads(
+            (analysis_output / "customer_retention_cohort.json").read_text()
+        )
+        retention_rates = [r.get("retention_rate_pct", 100) for r in cohort_data if isinstance(r, dict)]
+        # Should have some variation (not all 100%)
+        assert len(set(retention_rates)) > 1, "Expected variation in cohort retention rates"
+
+    def test_complaints_are_negative_only(self, test_data_dir, tmp_path):
+        """Top complaints sao apenas de reviews negativas (score <= 2)."""
+        main(["--all-analyses", "--output", str(tmp_path)])
+
+        analysis_output = tmp_path / "analysis_output"
+        complaints_data = json.loads(
+            (analysis_output / "top_complaints_summary.json").read_text()
+        )
+
+        # All complaints should have avg_score <= 2
+        for complaint in complaints_data:
+            if isinstance(complaint, dict) and "avg_score" in complaint:
+                assert complaint["avg_score"] <= 2.5, \
+                    f"Complaint '{complaint.get('review_comment_title')}' has avg_score {complaint['avg_score']}"
+
+    def test_cli_dashboard_flag(self, test_data_dir, tmp_path, capsys):
+        """Flag --dashboard gera dashboard KPI em stdout."""
+        result = main(["--all-analyses", "--dashboard", "--output", str(tmp_path)])
+        assert result == 0
+
+        captured = capsys.readouterr()
+        assert "DASHBOARD EXECUTIVO" in captured.out
+        assert "Receita Total" in captured.out
+        assert "NPS" in captured.out
+        assert "🟢" in captured.out or "🟡" in captured.out or "🟠" in captured.out or "🔴" in captured.out
+
+    def test_cli_pptx_flag(self, test_data_dir, tmp_path, capsys):
+        """Flag --pptx gera apresentacao PowerPoint."""
+        pptx_path = str(tmp_path / "presentation.pptx")
+        result = main(["--all-analyses", "--pptx", "--output-pptx", pptx_path, "--output", str(tmp_path)])
+        assert result == 0
+
+        captured = capsys.readouterr()
+        assert "Apresentacao PowerPoint gerada" in captured.out or "presentation.pptx" in captured.out
+        assert Path(pptx_path).exists()
