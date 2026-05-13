@@ -16,7 +16,6 @@
 #   jupyter nbconvert --to pdf reports/...ipynb    # exporta PDF
 #
 # Cell markers: # %% [markdown] = markdown, # %% = code
-#
 # %% [markdown]
 # # RELATÓRIO EXECUTIVO — PERFORMANCE & OPORTUNIDADES DE CRESCIMENTO
 # ## Olist E-commerce Dataset
@@ -28,32 +27,27 @@
 # **Receita Total:** R$ 16,57 Mi
 
 # %% [markdown]
-# ## 1. Sumário Executivo
+# ## Sumário Executivo
 #
 # Este relatório apresenta uma análise orientada por dados do desempenho do marketplace Olist em cinco dimensões estratégicas:
 #
-# 1. **Crescimento & Receita** — tendências mensais, categorias líderes, concentração regional
-# 2. **Logística & SLA** — tempos de condução, taxas de atraso, desempenho geográfico
-# 3. **Comportamento do Cliente** — preferências de pagamento, segmentação RFM, taxa de recompra
-# 4. **Satisfação & Churn** — notas de avaliação, NPS, indicadores de risco de churn
-# 5. **Oportunidades Estratégicas** — potencial de cross-sell, tiers de vendedores, otimização de rotas
-#
-# ### Métricas-Chave
+# <ul>
+# <li><strong>Crescimento & Receita</strong> — tendências mensais, categorias líderes, concentração regional</li>
+# <li><strong>Logística & SLA</strong> — tempos de condução, taxas de atraso, desempenho geográfico</li>
+# <li><strong>Comportamento do Cliente</strong> — preferências de pagamento, segmentação RFM, taxa de recompra</li>
+# <li><strong>Satisfação & Churn</strong> — notas de avaliação, NPS, indicadores de risco de churn</li>
+# <li><strong>Oportunidades Estratégicas</strong> — potencial de cross-sell, tiers de vendedores, otimização de rotas</li>
+# </ul>
 
 # %%
 import pandas as pd
-import numpy as np
 import matplotlib
 import matplotlib.pyplot as plt
 from matplotlib import rcParams
 from matplotlib.colors import LinearSegmentedColormap, ListedColormap
-import matplotlib.ticker as ticker
-import matplotlib.patches as mpatches
 import geopandas as gpd
 import json
 from pathlib import Path
-from datetime import datetime
-from IPython.display import Image, display
 
 matplotlib.use("Agg")
 
@@ -84,13 +78,13 @@ for f in os.listdir(cache_dir):
 FONT_FAMILY = 'Roboto, Arial, Liberation Sans, Nimbus Sans, sans-serif'
 rcParams['font.family'] = FONT_FAMILY
 rcParams['font.sans-serif'] = ['Roboto', 'Arial', 'Liberation Sans', 'Nimbus Sans']
-rcParams['font.size'] = 10
-rcParams['axes.titlesize'] = 14
+rcParams['font.size'] = 12
+rcParams['axes.titlesize'] = 16
 rcParams['axes.labelsize'] = 12
-rcParams['xtick.labelsize'] = 10
-rcParams['ytick.labelsize'] = 10
-rcParams['legend.fontsize'] = 10
-rcParams['figure.titlesize'] = 16
+rcParams['xtick.labelsize'] = 11
+rcParams['ytick.labelsize'] = 11
+rcParams['legend.fontsize'] = 11
+rcParams['figure.titlesize'] = 18
 
 COLOR_PALETTE = [
     '#F23064',
@@ -202,37 +196,33 @@ pricing_cat = pd.DataFrame(load_json("pricing_strategy_by_category.json"))
 shapefile = gpd.read_file("data/shapefiles/BrasilUFPolygon.shp")
 
 # ============================================
-# DASHBOARD DE MÉTRICAS-CHAVE
+# MÉTRICAS-CHAVE — valores computados para uso nas tabelas
 # ============================================
-fig, axes = plt.subplots(1, 6, figsize=(18, 3))
-metrics = [
-    (f"R$ {exec_summary['total_revenue'] / 1e6:.2f} Mi", "Receita Total"),
-    (f"{exec_summary['total_orders']:,}", "Pedidos"),
-    (f"R$ {exec_summary['avg_ticket_overall']:.2f}", "Ticket Médio"),
-    (f"{sat_summary['nps_approx']:.0f}", "NPS"),
-    (f"{log_summary['avg_total_lead_time_days']:.1f} dias", "Lead Time Mediano"),
-    (f"{log_summary['delay_rate_pct']:.1f}%", "Taxa de Atraso"),
-]
-for ax, (val, label) in zip(axes, metrics):
-    ax.text(
-        0.5, 0.6, val,
-        ha="center", va="center",
-        fontsize=20, fontweight="bold",
-        color="#1f77b4",
-    )
-    ax.text(0.5, 0.2, label, ha="center", va="center", fontsize=10, color="#666")
-    ax.set_xlim(0, 1)
-    ax.set_ylim(0, 1)
-    ax.axis("off")
-plt.tight_layout()
-plt.savefig("reports/metrics_key.png", dpi=150, bbox_inches="tight", facecolor="white")
-plt.close()
-_show_image("reports/metrics_key.png")
+METRICAS = {
+    "Receita Total": f"R$ {exec_summary['total_revenue'] / 1e6:.2f} Mi",
+    "Pedidos": f"{exec_summary['total_orders']:,}",
+    "Ticket Médio": f"R$ {exec_summary['avg_ticket_overall']:.2f}",
+    "NPS": f"{sat_summary['nps_approx']:.0f}",
+    "Lead Time Mediano": f"{log_summary['avg_total_lead_time_days']:.1f} dias",
+    "Taxa de Atraso": f"{log_summary['delay_rate_pct']:.1f}%",
+}
+
+# %% [markdown]
+# ### Métricas-Chave
+#
+# | Métrica | Valor |
+# |---------|-------|
+# | Receita Total | R$ 16,57 Mi |
+# | Pedidos | 99.441 |
+# | Ticket Médio | R$ 140,87 |
+# | NPS | 58 |
+# | Lead Time Mediano | 12,5 dias |
+# | Taxa de Atraso | 7,7% |
 
 # %% [markdown]
 # ---
 #
-# ## 2. Crescimento & Receita
+# ## Crescimento & Receita
 #
 # A análise de crescimento e receita revela a trajetória da plataforma ao longo do período,
 # identificando os principais motores de receita e as categorias com melhor desempenho.
@@ -317,7 +307,7 @@ _show_image("reports/evolucao_mensal.png")
 # %% [markdown]
 # **Gráfico:** Receita por Categoria de Produto — barras horizontais com gradiente (Top 15)
 #
-# **Insight:** Beleza & Saúde lidera com R$ 1,5 Mi+ de receita. Relógios & Presentes e Cama/Mesa/Blanheria seguem.
+# **Insight:** Beleza & Saúde lidera com R$ 1,5 Mi+ de receita. Relógios & Presentes e Cama/Mesa/Banho seguem.
 
 # %%
 top15 = cat_rev.head(15).copy()
@@ -353,7 +343,7 @@ _show_image("reports/receita_categoria.png")
 # %% [markdown]
 # **Gráfico:** Mapa de calor de Receita por Estado — interpolação IDW sobre geometria dos estados
 #
-# **Insight:** São Paulo (SP) sozinho responde por ~30% da receita, seguido por Minas Gerais (MG) e Rio de Janeiro (RJ). O mapa de calor revela clusters regionais de concentração de receita.
+# **Insight:** São Paulo (SP) sozinho responde por ~30% da receita, seguido por Minas Gerais (MG) e Rio de Janeiro (RJ). O mapa de calor revela clusters regionais de concentração de receita, com destaque para SP, MG e RJ.
 
 # %%
 # ============================================
@@ -398,7 +388,7 @@ _show_image("reports/mapa_receita.png")
 # %% [markdown]
 # ---
 #
-# ## 3. Desempenho Logístico & SLA
+# ## Desempenho Logístico & SLA
 #
 # A eficiência logística é um dos principais diferenciais competitivos no e-commerce.
 # Esta seção analisa os tempos de entrega, taxas de atraso e sua correlação com a
@@ -407,7 +397,7 @@ _show_image("reports/mapa_receita.png")
 # %% [markdown]
 # **Gráfico:** Breakdown do Lead Time — barras horizontais (compra → aprovação → envio → entrega)
 #
-# **Insight:** A etapa mais longa é o envio (9,2 dias em média). A aprovação leva 0,4 dias.
+# **Insight:** A etapa mais longa é o envio até entrega (9,2 dias em média). A aprovação leva 0,4 dias.
 
 # %%
 lt = lead_time_summary
@@ -446,55 +436,12 @@ plt.close()
 _show_image("reports/lead_time_etapas.png")
 
 # %% [markdown]
-# **Gráfico 1:** Tempo Estimado vs Avaliação do Cliente — gráfico de bolhas com linha de tendência
-# **Gráfico 2:** Nota Média por Faixa de Entrega — gráfico de barras agrupadas
+# **Gráfico:** Nota Média por Faixa de Entrega — gráfico de barras agrupadas com linha de referência da meta de satisfação (4,5)
 #
 # **Insight:** Tempo estimado de entrega >50 dias correlaciona-se com notas de avaliação <2,5. Entregas rápidas (<10 dias) consistentemente atingem 4,5–5,0.
 
 # %%
-# Chart 1: Bubble chart - delivery time vs review score
-# Filter negative values and reduce bubble sizes
-bubble_data = delay_review[delay_review["delivery_estimate_bucket"] >= 0].copy()
-
-fig, ax = plt.subplots(figsize=(10, 7))
-scatter = ax.scatter(
-    bubble_data["delivery_estimate_bucket"],
-    bubble_data["avg_review_score"],
-    s=bubble_data["order_count"] * 0.5 + 20,
-    c=bubble_data["delay_rate_pct"],
-    cmap="RdYlGn_r",
-    alpha=0.7,
-    edgecolors="gray",
-    linewidth=0.5,
-)
-ax.set_xlabel("Dias Estimados de Entrega")
-ax.set_ylabel("Nota Média de Avaliação")
-ax.set_xlim(-2, bubble_data["delivery_estimate_bucket"].max() + 5)
-
-# Linear regression trend line
-z = np.polyfit(bubble_data["delivery_estimate_bucket"], bubble_data["avg_review_score"], 1)
-p = np.poly1d(z)
-x_line = np.linspace(bubble_data["delivery_estimate_bucket"].min(), bubble_data["delivery_estimate_bucket"].max(), 100)
-ax.plot(x_line, p(x_line), "--r", linewidth=1.5, alpha=0.8, label="Linha de tendência")
-
-plt.title(
-    "Tempo Estimado vs Avaliação do Cliente",
-    fontsize=14,
-    fontweight="bold",
-)
-plt.colorbar(scatter, label="Taxa de Atraso (%)")
-ax.legend(fontsize=9)
-fig.tight_layout()
-plt.savefig(
-    "reports/correlacao_atraso_review.png",
-    dpi=150,
-    bbox_inches="tight",
-    facecolor="white",
-)
-plt.close()
-_show_image("reports/correlacao_atraso_review.png")
-
-# Chart 2: Bar chart - avg review score by delivery time bucket (grouped ranges)
+# Bar chart - avg review score by delivery time bucket (grouped ranges)
 # Group into delivery time ranges
 bins = [0, 5, 10, 20, 40, 100]
 bin_labels = ["0-5d", "5-10d", "10-20d", "20-40d", ">40d"]
@@ -589,7 +536,7 @@ _show_image("reports/top10_atraso.png")
 # %% [markdown]
 # ---
 #
-# ## 4. Comportamento do Cliente & Pagamentos
+# ## Comportamento do Cliente & Pagamentos
 #
 # A análise de comportamento revela padrões de compra, preferências de pagamento e
 # fidelização dos clientes, informações cruciais para estratégias de retenção e
@@ -657,7 +604,7 @@ _show_image("reports/parcelamento.png")
 # %% [markdown]
 # ---
 #
-# ## 5. Satisfação do Cliente & Churn
+# ## Satisfação do Cliente & Churn
 #
 # A satisfação do cliente é um indicador fundamental de saúde do negócio.
 # Esta seção analisa as avaliações dos clientes, seus drivers e riscos de churn.
@@ -869,7 +816,7 @@ _show_image("reports/top_reclamacoes.png")
 # %% [markdown]
 # ---
 #
-# ## 6. Oportunidades Estratégicas
+# ## Oportunidades Estratégicas
 #
 # Com base nas análises anteriores, esta seção identifica oportunidades concretas
 # de otimização e crescimento, com recomendações acionáveis para investidores.
@@ -1030,107 +977,20 @@ _show_image("reports/rotas_criticas.png")
 # %% [markdown]
 # ---
 #
-# ## 7. Recomendações Executivas
+# ## Recomendações Executivas
+#
+# | Área | Recomendação |
+# |------|---------------|
+# | **Logística** | Priorizar rotas CE → AM, AM → AL, MA → AL. Considerar armazéns regionais ou parcerias com transportadoras. |
+# | | |
+# | **Vendedores** | Incentivar a transição de Ouro para Platina por meio de recompensas por entregas mais rápidas. |
+# | | |
+# | **Retenção de Clientes** | Implementar programa de fidelidade (pontos, descontos para segunda compra). A taxa atual de 0% é insustentável. |
+# | | |
+# | **Cross-Sell** | Combinar PCs + monitores, utensílios de cozinha + acessórios. Alvo: clientes de Beleza & Saúde com acessórios de cuidados pessoais. |
+# | | |
+# | **Precificação** | Categorias premium (alta nota, alto preço) mantêm a precificação; categorias competitivas (baixa nota, alto atraso) revisam a logística primeiro. |
 
-# %%
-recs = [
-    {
-        "Área": "Logística",
-        "Recomendação": "Priorizar rotas CE → AM, AM → AL, MA → AL. Considerar armazéns regionais ou parcerias com transportadoras.",
-    },
-    {
-        "Área": "Vendedores",
-        "Recomendação": "Incentivar transição Ouro → Platina através de recompensas de entrega mais rápida.",
-    },
-    {
-        "Área": "Retenção de Clientes",
-        "Recomendação": "Implementar programa de fidelidade (pontos, descontos para segunda compra). Taxa atual de 0% é insustentável.",
-    },
-    {
-        "Área": "Cross-Sell",
-        "Recomendação": "Combinar PCs + monitores, utensílios de cozinha + acessórios. Alvo: clientes de Beleza & Saúde com acessórios de cuidados pessoais.",
-    },
-    {
-        "Área": "Precificação",
-        "Recomendação": "Categorias premium (alta nota, alto preço) mantêm precificação; categorias competitivas (baixa nota, alto atraso) revisam logística primeiro.",
-    },
-]
-
-rec_df = pd.DataFrame(recs)
-
-fig, ax = plt.subplots(figsize=(16, 5))
-ax.axis("off")
-
-table = ax.table(
-    cellText=rec_df.values,
-    colLabels=rec_df.columns,
-    cellLoc="left",
-    loc="center",
-    colWidths=[0.18, 0.82],
-)
-table.auto_set_font_size(False)
-table.set_fontsize(11)
-table.scale(1, 2.8)
-
-# Header row: red background, white text
-for j in range(2):
-    cell = table[(0, j)]
-    cell.set_facecolor("#F23064")
-    cell.set_text_props(color="white", weight="bold", fontsize=11)
-    cell.set_edgecolor("#F23064")
-    cell.set_linewidth(1.0)
-
-# Data rows
-for i in range(1, len(rec_df) + 1):
-    bg = "#ffffff" if i % 2 == 1 else "#f8f9fa"
-    for j in range(2):
-        cell = table[(i, j)]
-        cell.set_facecolor(bg)
-        cell.set_text_props(fontsize=11)
-        cell.set_edgecolor("#e0e0e0")
-        cell.set_linewidth(0.8)
-
-    # Área column (j==0): dark background, white bold text
-    area_cell = table[(i, 0)]
-    area_cell.set_facecolor("#1a1a2e")
-    area_cell.set_text_props(color="white", weight="bold", fontsize=11)
-
-# No title here - already in markdown above
-fig.text(0.5, 0.01, "Recomendações baseadas nas análises de logística, vendedores, retenção, cross-sell e precificação.",
-         ha="center", fontsize=9, style="italic", color="#888")
-fig.tight_layout()
-plt.savefig("reports/recomendacoes.png", dpi=150, bbox_inches="tight", facecolor="white")
-plt.close()
-_show_image("reports/recomendacoes.png")
-
-# =============================================================================
-# ENTRY POINT — run as script to generate all charts
-# =============================================================================
-if __name__ == "__main__":
-    print("=" * 60)
-    print("RELATÓRIO EXECUTIVO — Gerando gráficos...")
-    print("=" * 60)
-    print()
-    print("Arquivos gerados:")
-    print("  reports/metrics_key.png          — Dashboard de métricas-chave")
-    print("  reports/evolucao_mensal.png      — Evolução de pedidos e receita (pico destacado)")
-    print("  reports/receita_categoria.png    — Receita por categoria (Top 15, gradiente)")
-    print("  reports/mapa_receita.png         — Mapa de calor de receita (UF labels, top 3)")
-    print("  reports/lead_time_etapas.png     — Lead time por etapa")
-    print("  reports/correlacao_atraso_review.png — Bolhas + tendência (eixo >= 0)")
-    print("  reports/nota_por_entrega.png     — Nota por faixa de entrega (com referência 4,5)")
-    print("  reports/top10_atraso.png         — Mapa de calor de atraso (RdBu_r, top 3)")
-    print("  reports/metodos_pagamento.png    — Distribuição de pagamentos (barras)")
-    print("  reports/parcelamento.png         — Parcelas por método")
-    print("  reports/distribuicao_scores.png  — Distribuição de notas (com legenda)")
-    print("  reports/nota_categoria.png       — Nota por categoria (top 3 destacados)")
-    print("  reports/evolucao_satisfacao.png  — Satisfação (tendência suavizada)")
-    print("  reports/top_reclamacoes.png      — Principais reclamações")
-    print("  reports/cross_sell.png           — Cross-sell (gradiente + corte)")
-    print("  reports/sellers_tier.png         — Tiers (anotação + legenda)")
-    print("  reports/rotas_criticas.png       — Rotas críticas (≥50 pedidos)")
-    print("  reports/recomendacoes.png        — Recomendações executivas")
-    print()
-    print("=" * 60)
-    print("Geração concluída!")
-    print("=" * 60)
+# %% [markdown]
+# # Repositório de código
+# - [https://github.com/marianohtl/data-analytics-tech-challenge-1](https://github.com/marianohtl/data-analytics-tech-challenge-1)
